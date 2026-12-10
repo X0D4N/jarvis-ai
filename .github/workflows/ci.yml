@@ -172,9 +172,115 @@ jobs:
             if (Get-ChildItem $logs -Filter *.log -ErrorAction SilentlyContinue | Select-String -Pattern ' start ' -Quiet) { $started = $true; break }
           }
           $alive = -not $p.HasExited
-          if ($alive) { taskkill /PID $p.Id /T /F | Out-Null }
+          if ($alive) { taskkill /PID $p.Id /T /F | Out-Null; if ($LASTEXITCODE) { Write-Host "taskkill could not clear the whole process tree (exit $LASTEXITCODE): the app had already started and its start line was found, so the step does not fail on the cleanup"; $global:LASTEXITCODE = 0 } }
           if (-not ($started -and $alive)) {
             Get-Content (Join-Path $env:USERPROFILE 'Jarvis/Data/logs/sidekick.log') -ErrorAction SilentlyContinue | Select-Object -Last 40
             throw "Jarvis didn't start its sidecar (started: $started, still running: $alive)"
           }
           "Jarvis started its sidecar (pid $($p.Id))"
+
+  # The handover depends on the installer working on a machine with no Rust, no Node and no Python, and that check
+  # used to run only inside the release workflow, so the first time it was ever tried was the morning of a release.
+  # This job builds the real Windows installer on every push and installs it the way a user does, silently and per
+  # user, then starts the installed app and waits for its sidecar. It uses no secrets and changes nothing above.
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: bash
+        working-directory: showcase/tauri
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: showcase/tauri/sidecar/package-lock.json
+
+      - name: Install sidecar dependencies
+        working-directory: showcase/tauri/sidecar
+        run: npm ci
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            showcase/tauri/src-tauri -> target
+            showcase/tauri/src-tauri/voice-win -> target
+            showcase/tauri/src-tauri/hands-win -> target
+
+      - name: Install the Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      # Versions and hashes are tauri-bundler 2.10's (src/bundle/windows/nsis/mod.rs).
+      - name: Prefetch NSIS for the Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $dir = Join-Path $env:LOCALAPPDATA 'tauri'; $tmp = Join-Path $env:RUNNER_TEMP 'nsis'
+          New-Item -ItemType Directory -Force $dir, $tmp | Out-Null
+          try {
+            gh release download nsis-3.13 -R tauri-apps/binary-releases -p nsis-3.13.zip -D $tmp --clobber
+            if ($LASTEXITCODE) { throw 'NSIS download failed' }
+            gh release download nsis_tauri_utils-v0.5.3 -R tauri-apps/nsis-tauri-utils -p nsis_tauri_utils.dll -D $tmp --clobber
+            if ($LASTEXITCODE) { throw 'nsis_tauri_utils download failed' }
+            if ((Get-FileHash (Join-Path $tmp 'nsis-3.13.zip') -Algorithm SHA1).Hash -ne 'DB14F8AF2EA346B786C6AE19343F61AAF5E09B8E') { throw 'NSIS hash mismatch' }
+            if ((Get-FileHash (Join-Path $tmp 'nsis_tauri_utils.dll') -Algorithm SHA1).Hash -ne '75197FEE3C6A814FE035788D1C34EAD39349B860') { throw 'nsis_tauri_utils hash mismatch' }
+            Remove-Item -Recurse -Force (Join-Path $dir 'NSIS'), (Join-Path $dir 'nsis-3.13') -ErrorAction SilentlyContinue
+            Expand-Archive (Join-Path $tmp 'nsis-3.13.zip') -DestinationPath $dir
+            Rename-Item (Join-Path $dir 'nsis-3.13') 'NSIS'
+            $add = Join-Path $dir 'NSIS/Plugins/x86-unicode/additional'
+            New-Item -ItemType Directory -Force $add | Out-Null
+            Copy-Item (Join-Path $tmp 'nsis_tauri_utils.dll') $add
+            Write-Host "NSIS ready in $dir"
+          } catch { Write-Host "Couldn't prefetch NSIS ($_); the bundler will download it itself." }
+
+      # The same bundle the release workflow ships: the app, its own Node runtime, the voice and hands helpers, the
+      # VC runtime DLLs and the sidecar code.
+      - name: Build the Windows installer
+        env:
+          TAURI_BUNDLES: nsis
+        run: ./build.sh release --target x86_64-pc-windows-msvc
+
+      - name: Smoke test the Windows installer
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
+          if (-not $setup) { throw 'No installer was built' }
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode) { throw "The installer failed (exit code $($p.ExitCode))" }
+          $app = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Jarvis'), (Join-Path $env:ProgramFiles 'Jarvis') -Filter jarvis.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $app) { throw 'jarvis.exe is not where the installer puts it' }
+          $dir = $app.DirectoryName
+          "Installed in $dir"
+          $missing = @('jarvis-node.exe', 'jarvis-voice.exe', 'jarvis-hands.exe', 'sidecar/sidekick.mjs', 'msvcp140.dll', 'msvcp140_1.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') | Where-Object { -not (Test-Path (Join-Path $dir $_)) }
+          if ($missing) { throw "The installed app is missing: $($missing -join ', ')" }
+          & (Join-Path $dir 'jarvis-hands.exe') --self-test
+          if ($LASTEXITCODE) { throw "The installed hands helper failed its self-test ($LASTEXITCODE)" }
+          $perms = & (Join-Path $dir 'jarvis-voice.exe') --perms
+          if (-not ($perms -match '"type":"perms"')) { throw "The installed voice helper didn't start: $perms" }
+          # Voice off so the first run doesn't download the voice model.
+          $data = Join-Path $env:RUNNER_TEMP 'jarvis-installed'
+          New-Item -ItemType Directory -Force $data | Out-Null
+          Set-Content (Join-Path $data 'sidekick.json') '{"onboarded":true,"setupVersion":2,"voice":false}'
+          $env:JARVIS_DATA_DIR = $data
+          $run = Start-Process -FilePath $app.FullName -PassThru
+          $logs = Join-Path $data 'Jarvis/Data/logs' # the old-layout sidekick.json above moves in there first
+          $started = $false
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Seconds 1
+            if ($run.HasExited) { break }
+            if (Get-ChildItem $logs -Filter *.log -ErrorAction SilentlyContinue | Select-String -Pattern ' start ' -Quiet) { $started = $true; break }
+          }
+          $alive = -not $run.HasExited
+          if ($alive) { taskkill /PID $run.Id /T /F | Out-Null; if ($LASTEXITCODE) { Write-Host "taskkill could not clear the whole process tree (exit $LASTEXITCODE): the app had already started and its start line was found, so the step does not fail on the cleanup"; $global:LASTEXITCODE = 0 } }
+          if (-not ($started -and $alive)) {
+            Get-Content (Join-Path $env:USERPROFILE 'Jarvis/Data/logs/sidekick.log') -ErrorAction SilentlyContinue | Select-Object -Last 40
+            throw "The installed Jarvis didn't start its sidecar (started: $started, still running: $alive)"
+          }
+          "The installed Jarvis started its sidecar (pid $($run.Id))"

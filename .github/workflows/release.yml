@@ -231,7 +231,7 @@ jobs:
             if (Get-ChildItem $logs -Filter *.log -ErrorAction SilentlyContinue | Select-String -Pattern ' start ' -Quiet) { $started = $true; break }
           }
           $alive = -not $run.HasExited
-          if ($alive) { taskkill /PID $run.Id /T /F | Out-Null }
+          if ($alive) { taskkill /PID $run.Id /T /F | Out-Null; if ($LASTEXITCODE) { Write-Host "taskkill could not clear the whole process tree (exit $LASTEXITCODE): the app had already started and its start line was found, so the step does not fail on the cleanup"; $global:LASTEXITCODE = 0 } }
           if (-not ($started -and $alive)) {
             Get-Content (Join-Path $env:USERPROFILE 'Jarvis/Data/logs/sidekick.log') -ErrorAction SilentlyContinue | Select-Object -Last 40
             throw "The installed Jarvis didn't start its sidecar (started: $started, still running: $alive)"
