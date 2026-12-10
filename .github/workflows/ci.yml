@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # So a run can be started by hand (the changes job below already treats this event as "app changed").
+  workflow_dispatch:
   # A weekly full pass, so the installer check still runs when nothing is pushed for a while.
   schedule:
     - cron: '0 4 * * 1'
