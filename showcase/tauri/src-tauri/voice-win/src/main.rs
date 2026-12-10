@@ -1073,10 +1073,12 @@ mod tests {
         v.heard_at = v.now();
         v.tick();
         assert_eq!(v.phase, Phase::HandsFree, "3 s without new words: still listening");
+        // read_len is how much audio was read and heard_len how much the recogniser consumed, so the stale count is
+        // the difference: 7 s read against 2 s heard is 5 s without new words, and 11 s read is 9 s.
         v.read_len = RATE as usize * 7;
         v.tick();
-        assert_eq!(v.phase, Phase::HandsFree, "7 s without new words: still under the 8 s cutoff");
-        v.read_len = RATE as usize * 9;
+        assert_eq!(v.phase, Phase::HandsFree, "5 s without new words: still under the 8 s cutoff");
+        v.read_len = RATE as usize * 11;
         v.tick();
         assert_eq!(v.phase, Phase::Finishing, "9 s of sound without new words ends it, noise or not");
         let _ = std::fs::remove_file(wav);
