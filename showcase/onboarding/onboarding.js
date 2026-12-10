@@ -1403,7 +1403,15 @@
     const talk = canTalk ? capsFor(state.keys.talk).join(isMac() ? '' : '+') : null;
     const where = isMac() ? 'click my icon up here' : isLinux() ? "open my tray icon's menu" : 'click my icon down here';
     const how = bind() ? 'Press your talk shortcut to talk' : `Hold ${talk} to talk`;
-    invoke('onboarding_finish', { text: talk ? `Here I am. ${how}, or ${where} anytime.` : `Here I am. ${where[0].toUpperCase()}${where.slice(1)} anytime.` });
+    const cap = (t) => t[0].toUpperCase() + t.slice(1);
+    // Hands-free is the point of the setup: when the wake word is on (it is unless he turned it off), the first thing
+    // Jarvis says names it, instead of only the shortcut and the tray.
+    const wake = state?.wakeWord && state?.wakeOk !== false ? `Say "Hey ${state.wakeName || 'Jarvis'}"` : null;
+    const howShort = how.replace(/ to talk$/, '');
+    const text = wake
+      ? `Here I am. ${wake}${talk ? `, or ${howShort[0].toLowerCase()}${howShort.slice(1)}` : ''}. ${cap(where)} anytime.`
+      : `Here I am. ${talk ? `${how}. ` : ''}${cap(where)} anytime.`;
+    invoke('onboarding_finish', { text });
   }
   const forward = () => (cur === STEPS.length - 1 ? finish() : go(cur + 1));
   $('next').addEventListener('click', () => { if (!STEPS[cur]?.onNext?.()) forward(); });

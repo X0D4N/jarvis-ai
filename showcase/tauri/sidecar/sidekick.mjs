@@ -3017,7 +3017,7 @@ function obState() {
     voice: VOICE_OK && config.voice,
     autoListen: !!config.autoListen,
     lite: !!config.lite,
-    wakeWord: WAKE_OK && !!config.wakeWord, wakeOk: WAKE_OK,
+    wakeWord: WAKE_OK && !!config.wakeWord, wakeOk: WAKE_OK, wakeName: wakeName(config), // so the guide says his word, not a guessed one
     voiceModel: NEEDS_MODEL ? { status: voiceModel.status, done: voiceModel.done, total: voiceModel.total, error: voiceModel.error, size: sizeLabel() } : null,
     filesAsked: config.filesAsked,
     look: config.look ?? DEFAULT_LOOK,

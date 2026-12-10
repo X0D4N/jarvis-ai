@@ -16,7 +16,7 @@ function openGuide({ pick = null, brainAuto = true } = {}) {
   const w = parseHTML(html);
   // Jarvis (the Sidekick's drawing kit) and the canvas: anything they're asked for is a harmless no-op.
   const noop = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'then' ? undefined : noop), apply: () => noop, construct: () => noop });
-  const sent = [], calls = [], logs = [];
+  const sent = [], calls = [], logs = [], finishes = [];
   const capture = (...a) => logs.push(a.map(String).join(' '));
   const globals = {
     matchMedia: () => ({ matches: true, addEventListener() {} }), innerWidth: 800, innerHeight: 600, devicePixelRatio: 1, Jarvis: noop,
@@ -25,6 +25,7 @@ function openGuide({ pick = null, brainAuto = true } = {}) {
     console: { log: capture, info: capture, warn: capture, error: capture, debug: capture },
     __TAURI__: { core: { invoke: async (cmd, args) => {
       calls.push(cmd);
+      if (cmd === 'onboarding_finish') finishes.push({ ...args });
       if (cmd === 'sidecar_send') sent.push(JSON.parse(JSON.stringify(args.msg))); // out of the vm realm, so deepEqual compares plain objects
       if (cmd === 'perm_status') return { type: 'perms', mic: 'granted', speech: 'granted', screen: 'granted', accessibility: 'granted' };
       if (cmd === 'screen_check') return { seen: true };
@@ -48,7 +49,7 @@ function openGuide({ pick = null, brainAuto = true } = {}) {
   vm.runInContext(fs.readFileSync(new URL('onboarding.js', ROOT), 'utf8'), vm.createContext(page));
   const $ = (id) => w.document.getElementById(id);
   return {
-    sent, calls, logs, $, doc: w.document,
+    sent, calls, logs, finishes, $, doc: w.document,
     reply: (msg) => page.__onboard(msg),
     click: (id) => $(id).dispatchEvent(new page.Event('click')),
     submit: (id) => $(id).dispatchEvent(new page.Event('submit', { cancelable: true })),
@@ -254,6 +255,32 @@ const FAKE_KEY = 'sk-cp12-GUIDE-0123456789abcdef';
   assert.equal(h.$('next').disabled, false);
 }
 console.log('cp11-12-guide: CP-11 onboarding flow and CP-12 pasted keys ok');
+
+// Setup ends hands-free, so the first line Jarvis says after it names the wake word it just turned on, using his own
+// word rather than a guessed one, and claims nothing when he turned it off.
+{
+  const g = openGuide();
+  await tick();
+  g.reply(state({ step: 9, wakeOk: true, wakeWord: true, wakeName: 'Friday' }));
+  await tick();
+  g.click('next');
+  await tick(30);
+  const text = g.finishes.at(-1)?.text ?? '';
+  assert.match(text, /Say "Hey Friday"/, 'CP-12: the first line names the wake word that is on, with his word');
+  assert.doesNotMatch(text, /!/, 'CP-12: and it is not shouted');
+}
+{
+  const g = openGuide();
+  await tick();
+  g.reply(state({ step: 9, wakeOk: true, wakeWord: false }));
+  await tick();
+  g.click('next');
+  await tick(30);
+  const text = g.finishes.at(-1)?.text ?? '';
+  assert.ok(text.startsWith('Here I am.'), 'CP-12: the line is still said');
+  assert.doesNotMatch(text, /Hey /, 'CP-12: no wake word is claimed when it is off');
+  assert.match(text, /(Press your talk shortcut|Hold \S+ to talk)/, 'CP-12: the way to talk that it does have is named');
+}
 
 // Setup ends hands-free: the wake word is on by the time the voice step is shown, with its switch in the same view,
 // and turning it off is one click that a re-render does not undo.

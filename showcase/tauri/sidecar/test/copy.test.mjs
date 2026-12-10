@@ -39,9 +39,9 @@ assert.ok((quips.match(/['"]/g) ?? []).length >= 8, `the slice is the quoted cop
 assert.doesNotMatch(quips, /!/, 'the look and size lines carry no exclamation marks');
 
 // The first line Jarvis says after setup, and the preview's canned chat, are the same register: nothing shouted.
-const finish = src.match(/invoke\('onboarding_finish',[^\n]*/)?.[0] ?? '';
+const finish = src.slice(src.indexOf('const wake = state?.wakeWord'), src.indexOf("invoke('onboarding_finish'"));
 assert.ok(finish.includes('Here I am.'), 'the line said once setup ends is found');
-assert.doesNotMatch(finish, /!/, 'the first line after setup carries no exclamation mark');
+assert.doesNotMatch(finish, /(?<![!=])!(?!=)/, 'the first line after setup carries no exclamation mark (code like !== is not one)');
 const demoStart = src.indexOf('const turns = [');
 const demo = src.slice(demoStart, src.indexOf('const n = (st.chatN'));
 assert.ok(demo.length > 100, 'found the preview chat turns');

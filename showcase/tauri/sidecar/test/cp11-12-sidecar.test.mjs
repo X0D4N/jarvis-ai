@@ -180,8 +180,19 @@ try {
   // the installer ships on is exercised too. Each round switches the word off first, so both prove a real transition
   // whatever order they run in and whatever the previous round left behind.
   const wakeRound = async ({ platform = null, as }) => {
+    const rename = async (proc, name) => {
+      const from = proc.out.length;
+      proc.send({ type: 'menu', id: 'wakename' });
+      const q = await proc.next((m) => m.msg?.kind === 'ask' && /Wake word/.test(m.msg.prompt ?? ''), `CP-12 [${as}]: the wake word box for ${name}`, from);
+      proc.send({ type: 'answer', id: q.msg.id, text: name });
+      // The default name is stored as an empty string, so the guide's own state is what proves the name, not the file.
+      await proc.next((m) => m.type === 'voice_config', `CP-12 [${as}]: the rename is applied`, from);
+      assert.equal((await hello(proc)).wakeName, name, `CP-12 [${as}]: the guide is told the wake word is ${name}`);
+    };
     const s = start({ platform });
     await hello(s);
+    // Both rounds share one config, so each starts from the same name rather than from whatever the last round left.
+    await rename(s, 'Jarvis');
     s.send({ type: 'ob_wake', on: false });
     await saved((c) => c.wakeWord === false, `CP-12 [${as}]: the wake word can be switched off`);
     const from = s.out.length;
@@ -193,6 +204,9 @@ try {
     const vc = await again.next((m) => m.type === 'voice_config', `CP-12 [${as}]: a restart sends the voice config`);
     assert.equal(vc.wake, true, `CP-12 [${as}]: and the wake word is still on after a restart`);
     assert.equal((await hello(again)).wakeWord, true, `CP-12 [${as}]: the guide sees it on, so the closing screen can tell the truth`);
+    assert.equal((await hello(again)).wakeName, 'Jarvis', `CP-12 [${as}]: and it is told the word to say, not left to guess one`);
+    // Renamed from the panel: the guide must say his word in the first line after setup, not "Jarvis".
+    await rename(again, 'Friday');
     await again.stop();
   };
   await wakeRound({ as: process.platform });
