@@ -1,0 +1,10 @@
+{
+  "about": "Which models can call tools. The provider catalog does not declare it (every built-in entry leaves supportsTools unset), so the app was assuming yes for all of them. This makes the assumption explicit and checkable: a model resolves to true, false, or nothing, and test/toolcap.test.mjs fails if a catalog entry resolves to nothing. Add an exception here when a model is known not to call tools.",
+  "default": true,
+  "providers": {
+    "anthropic": true, "openai": true, "gemini": true, "xai": true, "deepseek": true, "moonshot": true,
+    "kimi-code": true, "glm": true, "minimax": true, "sakana": true, "openrouter": true, "huggingface": true,
+    "opencode": true, "opencode-go": true, "ollama": true, "lmstudio": true
+  },
+  "models": {}
+}

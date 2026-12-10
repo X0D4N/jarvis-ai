@@ -12,6 +12,8 @@ export const TASKS = {
   deep: { images: false, tools: true, minContext: 32_768 },
 };
 
+import { toolSupport } from './toolcap.mjs';
+
 const TIER = { free: 0, low: 1, medium: 2, high: 3 };
 
 const LOCAL = new Set(['ollama', 'lmstudio', 'llama.cpp', 'local']);
@@ -27,12 +29,13 @@ export function needFor(task, extra = {}) {
 
 /**
  * Why this model cannot run this step, or null when it can.
- * `tools` is not in the provider catalog yet, so it is only checked when the model says so explicitly.
+ * Tool support comes from toolcap.mjs: the catalog leaves `supportsTools` unset, so that table is what makes the tool
+ * rule real for built-in entries as well as for local servers that report it themselves.
  */
 export function whyNot(model, need) {
   if (!model) return 'no model';
   if (need.images && !model.supportsImages) return 'cannot see a screenshot';
-  if (need.tools && model.supportsTools === false) return 'cannot call tools';
+  if (need.tools && toolSupport(model) === false) return 'cannot call tools';
   const ctx = Number(model.contextWindow ?? 0);
   if (need.minContext && ctx && ctx < need.minContext) return `context too small (${ctx})`;
   return null;
