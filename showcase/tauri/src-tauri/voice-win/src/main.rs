@@ -153,8 +153,17 @@ const READ_EVERY: f64 = 0.8;
 // about -49 dBFS, above room noise and below quiet speech.
 const SPEECH_LEVEL: f64 = 0.15;
 // Hands-free, a take also ends once this much more sound came in without new words: steady noise or a voice in the
-// background can keep the level up, but it doesn't keep adding to what was said (#64).
-const STALE_ENDS: f64 = 4.0;
+// background can keep the level up, but it doesn't keep adding to what was said (#64). It has to outlast a sentence:
+// a person saying a name the recogniser has never met keeps talking while no new words arrive, and at 4 s the take
+// ended mid-sentence ("IShow then space speed"). The pause rule still ends a take 1.5 s after the sound stops.
+const STALE_ENDS: f64 = 8.0;
+
+/// Whether a hands-free take has gone too long without new words. Sound alone is not enough to end it: the caller
+/// passes how much audio came in since the last word, and a person still talking past a name the recogniser cannot
+/// read must not be cut off.
+fn stale_ends(secs_without_words: f64) -> bool {
+    secs_without_words > STALE_ENDS
+}
 // Wake listening keeps this much sound while nobody talks, and starts what's said this far before the voice was heard.
 const WAKE_KEEP: f64 = 0.5;
 const WAKE_PREROLL: f64 = 0.3;
@@ -407,7 +416,7 @@ impl Voice {
                 if !self.best.is_empty() && quiet > PAUSE_ENDS {
                     self.end("pause", now);
                     self.finish();
-                } else if !self.best.is_empty() && stale > STALE_ENDS {
+                } else if !self.best.is_empty() && stale_ends(stale) {
                     self.end("no new words", now);
                     self.finish();
                 } else if self.best.is_empty() && !self.reading && now - self.listen_at > self.nothing_wait && now - self.voice_at > PAUSE_ENDS {
@@ -964,6 +973,16 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // A person still talking past a name the recogniser has never met is not noise: the take stays open well past the
+    // old 4 s cutoff, and only the pause rule ends it. This is the "IShow then space speed" regression.
+    #[test]
+    fn talking_past_an_unknown_name_does_not_end_the_take() {
+        assert!(!stale_ends(4.5), "the old 4 s cutoff cut him off mid-sentence");
+        assert!(!stale_ends(6.0));
+        assert!(!stale_ends(STALE_ENDS), "the limit itself is not yet over");
+        assert!(stale_ends(STALE_ENDS + 0.1), "steady noise still ends the take");
+    }
 
     // A Voice with a stand-in engine (the test reads its jobs) and a short WAV in place of the microphone.
     fn voice() -> (Voice, Receiver<Job>, PathBuf) {
