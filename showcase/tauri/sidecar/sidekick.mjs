@@ -63,6 +63,7 @@ import { openAuth, accountKeys, fallbackModel, keyCards, keyKinds, seesImages, s
 import { needFor, whyNot } from './pick.mjs';
 import { createFrontDoor } from './frontdoor.mjs';
 import { loadNames } from './vocab.mjs';
+import { nothingFound, pickVideo, searchPhrase, youtubeSearchUrl } from './media.mjs';
 import { OLLAMA, connectLocal, contextNote, downNote, forgetLocal, isSmallModel, newServer, noModelsNote, serverFor, serverList, syncLocal as syncServers, withWindow } from './local.mjs';
 import { activityLogs, buildReport, redact, reportDir, reportName, reveal, run, scrubConfig, tail } from './diagnostics.mjs';
 import { detailsText, explain } from './errors.mjs';
@@ -2796,9 +2797,9 @@ async function runVerb(step) {
       case 'type': return await inApp([{ do: 'type', text: step.target }]);
       case 'scroll': return await inApp([{ do: 'scroll', direction: step.direction ?? 'down', ...(step.amount ? { amount: step.amount } : {}) }]);
       case 'read': { const r = verbTool('read_window'); return r ? { ok: true, result: await r.execute({ target: 'front' }) } : { ok: false, why: 'no read_window tool' }; }
-      // Play and pause are a media key through the hands helper: no extra dependency, and it reaches whichever app owns
-      // the session. Windows only for now; Linux gets the same once the input layer lands there.
-      case 'play':
+      case 'play': return await playThing(step.target);
+      // Pause is a media key through the hands helper: no extra dependency, and it reaches whichever app owns the
+      // session. Windows only for now; Linux gets the same once the input layer lands there.
       case 'pause':
         return process.platform === 'win32'
           ? await inApp([{ do: 'key', key: 'playpause' }])
@@ -2807,6 +2808,27 @@ async function runVerb(step) {
     }
   } catch (e) { return { ok: false, why: String(e?.message ?? e) }; }
 }
+// "play X" makes a page play: search YouTube, then click the first real result. No model in the path, so it cannot
+// invent a video, and a page with no results says so instead of pressing play on nothing.
+async function playThing(target) {
+  const phrase = searchPhrase(target);
+  if (!phrase) return { ok: false, say: 'Play what, sir?' };
+  if (!hasHands(process.platform, process.env.JARVIS_HANDS)) return { ok: false, why: 'this platform has no hands helper to click a result' };
+  const open = verbTool('open');
+  if (!open) return { ok: false, why: 'no open tool' };
+  try { await open.execute({ target: youtubeSearchUrl(phrase) }); } catch (e) { return { ok: false, why: String(e?.message ?? e) }; }
+  // The page needs a moment; read it a few times rather than sleeping a fixed guess.
+  for (let i = 0; i < 8; i++) {
+    await new Promise((r) => setTimeout(r, 700));
+    try {
+      const res = await hands('ui', 'front');
+      const pick = pickVideo(res?.controls ?? []);
+      if (pick) return await inApp([{ do: 'click', id: pick.id }]);
+    } catch { /* still loading, or the window is not up yet */ }
+  }
+  return { ok: false, say: nothingFound(phrase) };
+}
+
 const frontDoor = createFrontDoor({
   say: (line) => say(line),
   stop: () => { const cancelled = busy; if (busy) logLine('stopped', { by: 'voice stop' }); endIntro(); controller?.abort(); speech.stop(); ink.stop(cancelled); },

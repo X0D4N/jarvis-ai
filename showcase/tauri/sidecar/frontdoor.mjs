@@ -47,7 +47,7 @@ export function createFrontDoor({ say, act, stop, known = () => [], media = () =
         pending = null;
         const results = await run(waiting.steps);
         const failed = results.find((r) => r && r.ok === false);
-        if (failed) say(failed.why ? `I could not do that, sir: ${failed.why}` : 'I could not do that, sir.');
+        if (failed) say(failed.say ?? (failed.why ? `I could not do that, sir: ${failed.why}` : 'I could not do that, sir.'));
         else if (waiting.say) say(waiting.say);
         return { handled: true, kind: 'confirmed', results };
       }
@@ -87,7 +87,7 @@ export function createFrontDoor({ say, act, stop, known = () => [], media = () =
     // Never narrate success that did not happen: a step that reports failure is said out loud as a failure.
     const failed = results.find((r) => r && r.ok === false);
     if (failed) {
-      say(failed.why ? `I could not do that, sir: ${failed.why}` : 'I could not do that, sir.');
+      say(failed.say ?? (failed.why ? `I could not do that, sir: ${failed.why}` : 'I could not do that, sir.'));
       return { handled: true, kind: 'failed', results };
     }
     if (parsed.say) say(parsed.say);
