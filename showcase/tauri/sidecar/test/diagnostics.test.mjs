@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { activityLogs, buildReport, redact, reportName, scrubConfig, tail } from '../diagnostics.mjs';
+import { activityLogs, buildReport, frontWindowReport, redact, reportName, scrubConfig, tail } from '../diagnostics.mjs';
 
 const who = { home: '/Users/jane', user: 'jane' };
 const r = (s) => redact(s, who);
@@ -52,11 +52,38 @@ assert.ok(act[1][1].startsWith('2026-11-10 event'), 'the newest day comes whole'
 // The report: a header saying where to send it, each section, all of it scrubbed.
 const report = buildReport({ now: new Date('2026-11-11T09:30:00Z'), version: '1.2.3', sections: [['System', { platform: 'win32' }], ['Voice helper log', '/Users/jane/x sk-ant-api03-AbCdEfGhIjKlMnOpQrSt'], ['Empty', '']] }, who);
 assert.match(report, /^Jarvis diagnostics\nMade 2026-11-11T09:30:00\.000Z by Jarvis 1\.2\.3\./);
-assert.match(report, /github\.com\/X0D4N\/jarvis-ai\/issues/);
+assert.match(report, /Send this file to whoever is helping you\./, 'no nudge to post it in a public issue tracker');
 assert.match(report, /-------- System -+\n\{\n {2}"platform": "win32"\n\}/);
 assert.match(report, /-------- Voice helper log -+\n~\/x <key>\n/);
 assert.match(report, /-------- Empty -+\n\(none\)/);
 assert.ok(!report.includes('jane') && !report.includes('AbCdEf'));
-assert.equal(reportName(new Date('2026-11-11T09:30:05Z')), 'jarvis-diagnostics-2026-11-11-09-30-05.log');
+assert.equal(reportName(new Date(2026, 10, 11, 9, 30, 5)), 'jarvis-diagnostics-2026-11-11-09-30-05.log', 'named by his own clock, not UTC');
 await fs.rm(dir, { recursive: true, force: true });
 console.log('diagnostics tests: passed');
+
+// The front window, as the report shows it: the window's own app and title, then every control with the name and the
+// size, which is what tells a result row from a sidebar tile when something is picked wrongly.
+{
+  const controls = [
+    { id: 1, role: 'link', label: 'Home', bounds: [4, 60, 64, 76] },
+    { id: 2, role: 'link', label: 'HUGE ANNOUNCEMENT. 26 minutes', bounds: [612, 876, 401, 26] },
+    { id: 3, role: 'text', label: 'x'.repeat(400), bounds: { x: 0, y: 0, width: 12, height: 8 } },
+  ];
+  const text = frontWindowReport({ app: 'Google Chrome', title: 'YouTube', id: 42 }, controls);
+  assert.match(text, /app: Google Chrome/, 'names the app');
+  assert.match(text, /title: YouTube/, 'and the title');
+  assert.match(text, /controls: 3/, 'counts them');
+  assert.match(text, /w= 401 h=  26 "HUGE ANNOUNCEMENT\. 26 minutes"/, 'a control keeps its name and size');
+  assert.match(text, /w=  12 h=   8/, 'and an object-shaped bounds works too');
+  assert.ok(!text.includes('x'.repeat(101)), 'a long label is cut at 100 characters');
+  assert.match(frontWindowReport(null, []), /did not say which window/, 'a helper that names no window says so');
+  const many = Array.from({ length: 70 }, (_, i) => ({ id: i + 1, role: 'link', label: `row ${i + 1}`, bounds: [0, 0, 100, 10] }));
+  assert.match(frontWindowReport({ app: 'Chrome' }, many), /… 10 more controls left out/, 'a long tree is capped, and says so');
+}
+
+// The report says, in its own header, what the front window section holds and what it does not.
+{
+  const head = buildReport({ version: '1.2.3', sections: [] });
+  assert.match(head, /front window section is the window that was in front/);
+  assert.match(head, /no screenshots/);
+}

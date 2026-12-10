@@ -66,13 +66,35 @@ export async function tail(file, max) {
 }
 
 const line = (title) => `\n${'-'.repeat(8)} ${title} ${'-'.repeat(Math.max(4, 72 - title.length))}\n`;
+
+/**
+ * The front window as the hands helper reads it: its app and title, then each control with the name and the size the
+ * picker uses to tell a result row from a sidebar tile. This is the window that was in front when the report was asked
+ * for, nothing else, and the labels are the words already on his screen.
+ * @param {{app?:string,title?:string,id?:number}|null} win
+ * @param {{id:number,role?:string,label?:string,value?:string,bounds?:any}[]} controls
+ * @param {{max?:number}} [opts]
+ */
+export function frontWindowReport(win, controls = [], { max = 60 } = {}) {
+  const dim = (b, i, k) => (Array.isArray(b) ? Number(b[i]) : Number(b?.[k] ?? 0)) || 0;
+  const head = win
+    ? `app: ${win.app ?? '?'}\ntitle: ${win.title || '(no title)'}\nwindow id: ${win.id ?? '?'}`
+    : 'app: (the hands helper did not say which window)';
+  const rows = controls
+    .filter((c) => c && typeof c.id === 'number')
+    .map((c) => `${String(c.id).padStart(4)} ${String(c.role ?? '?').padEnd(12)} w=${String(dim(c.bounds, 2, 'width')).padStart(4)} h=${String(dim(c.bounds, 3, 'height')).padStart(4)} ${JSON.stringify(String(c.label ?? c.value ?? '').slice(0, 100))}`);
+  const more = controls.length > max ? `\n… ${controls.length - max} more controls left out` : '';
+  return `${head}\ncontrols: ${controls.length}\n${rows.slice(0, max).join('\n')}${more}`;
+}
 const show = (v) => (typeof v === 'string' ? v : JSON.stringify(v, null, 2));
 
 /** The report as text: a header, then each section ([title, text or object]) in order, all of it redacted. */
 export function buildReport({ now = new Date(), version = '0.0.0', sections = [] }, scrub = {}) {
   let out = `Jarvis diagnostics\nMade ${now.toISOString()} by Jarvis ${version}.\n`
-    + 'Send this file to the Jarvis developer: attach it to a GitHub issue (github.com/X0D4N/jarvis-ai/issues) or send it directly.\n'
-    + 'Keys, tokens, emails, your home folder and user name have been removed. Look it over before sending if you like.\n';
+    + 'Send this file to whoever is helping you.\n'
+    + 'Keys, tokens, emails, your home folder and user name have been removed. Look it over before sending if you like.\n'
+    + 'The front window section is the window that was in front when you asked: its title and the controls it was showing.\n'
+    + 'Nothing from other windows, and no screenshots.\n';
   for (const [title, body] of sections) {
     const text = body == null || body === '' ? '(none)' : show(body);
     out += line(title) + text.replace(/\s+$/, '') + '\n';
@@ -112,7 +134,11 @@ export async function reportDir(home = os.homedir()) {
   return home;
 }
 
-export const reportName = (now = new Date()) => `jarvis-diagnostics-${now.toISOString().slice(0, 19).replace(/[T:]/g, '-')}.log`;
+export const reportName = (now = new Date()) => {
+  // His own clock, not UTC: the name is what he looks for in the folder a minute after asking.
+  const p = (n) => String(n).padStart(2, '0');
+  return `jarvis-diagnostics-${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}-${p(now.getHours())}-${p(now.getMinutes())}-${p(now.getSeconds())}.log`;
+};
 
 /** Shows the saved file in Finder, Explorer or the file manager. */
 export function reveal(file) {

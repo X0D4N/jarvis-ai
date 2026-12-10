@@ -26,6 +26,22 @@ const setup = (opts = {}) => {
   assert.deepEqual(said, ['Opening YouTube.']);
 }
 
+// "diagnose" is a verb of its own, said before it starts, and it never reaches the model.
+{
+  const { door, said, acted } = setup();
+  const r = await door.handle('run a diagnostic');
+  assert.equal(r.kind, 'ran');
+  assert.deepEqual(acted.map((s) => s.verb), ['diagnose']);
+  assert.deepEqual(said, ['Running a diagnostic, sir.']);
+}
+
+// "write a diagnostic" is the report, not typing the words into the window in front.
+{
+  const { door, acted } = setup();
+  await door.handle('write a diagnostics file');
+  assert.deepEqual(acted.map((s) => s.verb), ['diagnose']);
+}
+
 // Stop is handled before any verb, and nothing acts.
 {
   const { door, said, acted, stopped } = setup();

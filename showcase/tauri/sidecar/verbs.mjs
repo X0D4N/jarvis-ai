@@ -25,6 +25,8 @@ const LEAD = /^(?:(?:hey|ok|okay|jarvis|please|can you|could you|would you|i wan
 const MEDIA_PAUSE = /^(?:pause|pause (?:the )?(?:music|video|playback|song|track)|stop (?:the )?(?:music|video|playback|song|track))$/i;
 
 const VERBS = [
+  // Before "open", which would otherwise read "run a diagnostic" as opening something called "a diagnostic".
+  { verb: 'diagnose', re: /^(?:diagnose|diagnostics?|(?:run|do|perform) (?:a |the )?(?:diagnostics?|self[- ]?test)|self[- ]?test|check (?:your|the) setup|(?:write|make|save|create) (?:me )?(?:a |the )?diagnostics?(?: file| report| log)?|save (?:the )?diagnostics?|what(?:'s| is) wrong)(?:\s+(?:please|now|jarvis))?$/i },
   { verb: 'open', re: /^(?:open|launch|start|run|bring up)\s+(.+)$/i },
   { verb: 'search', re: /^(?:search|google|look up|find)\s+(?:for\s+)?(.+)$/i },
   { verb: 'click', re: /^(?:click|press|tap|hit)\s+(?:on\s+)?(.+)$/i },
@@ -108,6 +110,7 @@ export function parseCommand(said, { changed = [], known = [], media = false } =
     const m = bare.match(re);
     if (!m) continue;
     if (verb === 'read') return { kind: 'action', verb, say: 'Reading the screen.' };
+    if (verb === 'diagnose') return { kind: 'action', verb, say: 'Running a diagnostic, sir.', steps: [{ verb }] };
     if (verb === 'play') {
       const target = stripTrail(m[1] ?? '');
       // With a target, or with a media app in front, it can act. With neither, it says what it needs instead of guessing.
@@ -178,3 +181,18 @@ function readBackLine(verb, target) {
 
 /** The verbs this layer handles, for the report and for the picker's help text. */
 export const covers = () => VERBS.map((v) => v.verb);
+
+/**
+ * What this grammar is and does, for the diagnostics report: the version, the verbs it knows, and a few phrases
+ * parsed right now. A report that shows the parse of "play IShowSpeed" proves which grammar is loaded, rather than
+ * which one was built.
+ */
+export const GRAMMAR_VERSION = '2026-12-10';
+export function grammarReport() {
+  const lines = [`version ${GRAMMAR_VERSION}`, `verbs: ${covers().join(', ')}`];
+  for (const p of ['play IShowSpeed', 'open YouTube', 'stop', 'diagnose']) {
+    const r = parseCommand(p, { changed: [], known: [], media: false });
+    lines.push(`  ${JSON.stringify(p)} -> ${r.kind}${r.verb ? ` / ${r.verb}` : ''}${r.target ? ` / ${r.target}` : ''}`);
+  }
+  return lines.join('\n');
+}

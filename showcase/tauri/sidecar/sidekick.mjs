@@ -66,7 +66,8 @@ import { loadNames } from './vocab.mjs';
 import { consentChoice, nothingFound, onVideoPage, pickVideo, playing, searchPhrase, skipAd, unconfirmed, youtubeSearchUrl } from './media.mjs';
 import { JARVIS_STYLE, waiting } from './persona.mjs';
 import { OLLAMA, connectLocal, contextNote, downNote, forgetLocal, isSmallModel, newServer, noModelsNote, serverFor, serverList, syncLocal as syncServers, withWindow } from './local.mjs';
-import { activityLogs, buildReport, redact, reportDir, reportName, reveal, run, scrubConfig, tail } from './diagnostics.mjs';
+import { activityLogs, buildReport, frontWindowReport, redact, reportDir, reportName, reveal, run, scrubConfig, tail } from './diagnostics.mjs';
+import { grammarReport } from './verbs.mjs';
 import { detailsText, explain } from './errors.mjs';
 import { aboutJarvis } from './about.mjs';
 import { whatsNewOnStart } from './whatsnew.mjs';
@@ -2169,16 +2170,31 @@ async function midnightClean() {
 
 // ---------- menu ----------
 // ---------- diagnostics: one .log file to send when something goes wrong (diagnostics.mjs) ----------
+// What the hands helper answers right now: whether it is there at all, and the front window's controls with their
+// names and sizes. Read-only (a read of the window, no clicks, no typing), and it never throws: a helper that is
+// missing or refusing is the most useful thing the report can say.
+async function frontProbe() {
+  if (!hasHands(process.platform, process.env.JARVIS_HANDS)) return `the hands helper is not installed on this computer (${process.platform}${process.env.JARVIS_HANDS ? '' : ', no JARVIS_HANDS'})`;
+  const t0 = Date.now();
+  try {
+    const res = await hands('ui', 'front');
+    return `answered in ${Date.now() - t0} ms\n${frontWindowReport(res?.window ?? null, res?.controls ?? [])}`;
+  } catch (e) {
+    return `the hands helper did not answer (${Date.now() - t0} ms): ${String(e?.message ?? e)}`;
+  }
+}
+
 const askShell = () => new Promise((resolve) => {
   const timer = setTimeout(() => { shellInfo = null; resolve({ error: 'the app shell did not answer in 15 s' }); }, 15000);
   shellInfo = (m) => { clearTimeout(timer); resolve(m); };
   send({ type: 'diagnostics' });
 });
 
-async function saveDiagnostics() {
+async function saveDiagnostics({ spoken = false } = {}) {
   if (diagnosing) return;
   diagnosing = true; menu();
-  say('Putting together a diagnostics file…', 'determined');
+  // Asked out loud, the front door has already said "Running a diagnostic, sir.", so it is not said twice.
+  if (!spoken) say('Putting together a diagnostics file…', 'determined');
   try {
     // The app's own logs (log_stdio in main.rs): beside the activity logs, or in ~/.gg until old data has moved.
     const gg = existsSync(path.join(LOG_DIR, 'sidekick.log')) ? LOG_DIR : path.join(HOME, '.gg');
@@ -2186,7 +2202,7 @@ async function saveDiagnostics() {
     const audio = MAC ? run('system_profiler', ['SPAudioDataType'], 15000)
       : LINUX ? Promise.all([run('pactl', ['info']), run('pactl', ['list', 'short', 'sources']), run('arecord', ['-l'])]).then((a) => a.join('\n\n'))
         : Promise.resolve('');
-    const [shell, audioText] = await Promise.all([askShell(), audio]);
+    const [shell, audioText, front] = await Promise.all([askShell(), audio, frontProbe()]);
     const { type: _t, ...shellOut } = shell;
     const system = {
       platform: process.platform, arch: os.arch(), os: `${os.type()} ${os.release()}`, osVersion: os.version?.() ?? '', macVersion, distro,
@@ -2203,7 +2219,9 @@ async function saveDiagnostics() {
       update: { available: update.available, result: update.result }, onboarded: config.onboarded, look: config.look, size: config.size,
     };
     const sections = [
-      ['System', system], ['Jarvis', app], ['Screens, tray, panel, helpers and permissions (from the app)', shellOut],
+      ['System', system], ['Jarvis', app], ['Spoken commands (the verb grammar loaded now)', grammarReport()],
+      ['Hands helper and the front window', front],
+      ['Screens, tray, panel, helpers and permissions (from the app)', shellOut],
       ...(audioText ? [['Audio devices (from the system)', audioText]] : []),
       ['Settings (secrets and names removed)', scrubConfig(config)],
       ['Agent log (sidekick.log)', await tail(path.join(gg, 'sidekick.log'), 400_000)],
@@ -2216,7 +2234,7 @@ async function saveDiagnostics() {
     logLine('diagnostics', { bytes: (await fs.stat(file)).size });
     reveal(file);
     const where = path.basename(path.dirname(file)) || 'your home folder';
-    say(`Saved ${path.basename(file)} in ${where}. Attach it to an issue at github.com/X0D4N/jarvis-ai/issues, or send it to whoever is helping you.`, 'happy');
+    say(`Saved ${path.basename(file)} in ${where}. Send it to whoever is helping you.`, 'happy');
     panelNote(`Saved ${path.basename(file)} in ${where}.`);
   } catch (e) {
     console.error('diagnostics', e);
@@ -2799,6 +2817,9 @@ async function runVerb(step) {
       case 'type': return await inApp([{ do: 'type', text: step.target }]);
       case 'scroll': return await inApp([{ do: 'scroll', direction: step.direction ?? 'down', ...(step.amount ? { amount: step.amount } : {}) }]);
       case 'read': { const r = verbTool('read_window'); return r ? { ok: true, result: await r.execute({ target: 'front' }) } : { ok: false, why: 'no read_window tool' }; }
+      // "diagnose": the same report the panel's Save Diagnostics makes, plus the grammar loaded now and what the hands
+      // helper reads from the front window, so a failure on his machine comes back as one file instead of a guess.
+      case 'diagnose': saveDiagnostics({ spoken: true }); return { ok: true, result: 'diagnostics started' };
       case 'play': say(waiting(waits++)); return await playThing(step.target);
       // Pause is a media key through the hands helper: no extra dependency, and it reaches whichever app owns the
       // session. Windows only for now; Linux gets the same once the input layer lands there.

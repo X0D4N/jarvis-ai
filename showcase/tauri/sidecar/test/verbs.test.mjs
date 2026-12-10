@@ -64,7 +64,7 @@ for (const said of ['remind me at six', 'how many files are on my desktop', 'mut
 assert.equal(parseCommand('').kind, 'none');
 
 // The coverage list is what the report claims.
-assert.deepEqual(covers(), ['open', 'search', 'click', 'type', 'switch', 'read', 'play', 'scroll']);
+assert.deepEqual(covers(), ['diagnose', 'open', 'search', 'click', 'type', 'switch', 'read', 'play', 'scroll'], 'diagnose is matched before open, which would read "run a diagnostic" as opening something');
 
 // Compounds: his own failure sentence is two verbs and must not go to the model.
 {
@@ -122,4 +122,14 @@ assert.equal(parseCommand('resume').verb, 'play');
   assert.equal(at('opened the file earlier').kind, 'none', '"opened" is a word, so it is not a command');
   assert.equal(at('plays IShowSpeed').kind, 'none', '"plays" is a word, so it is not a command');
   assert.equal(at('the serch was slow').kind, 'none', 'a bad word in the middle is not a verb either');
+}
+
+// "diagnose" is a verb of its own: it must not need a model, and it must not be mistaken for an app to open.
+{
+  const at = (t) => parseCommand(t, { changed: [], known: [], media: false });
+  for (const said of ['diagnose', 'diagnostics', 'run a diagnostic', 'run diagnostics', 'self test', 'self-test', 'check your setup', "what's wrong", 'write a diagnostics file', 'make a diagnostic report', 'save diagnostics', 'diagnose please']) {
+    assert.equal(at(said).verb, 'diagnose', `${said} runs a diagnostic`);
+    assert.equal(at(said).kind, 'action');
+  }
+  assert.match(at('diagnose').say, /Running a diagnostic/);
 }
