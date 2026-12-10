@@ -2796,6 +2796,13 @@ async function runVerb(step) {
       case 'type': return await inApp([{ do: 'type', text: step.target }]);
       case 'scroll': return await inApp([{ do: 'scroll', direction: step.direction ?? 'down', ...(step.amount ? { amount: step.amount } : {}) }]);
       case 'read': { const r = verbTool('read_window'); return r ? { ok: true, result: await r.execute({ target: 'front' }) } : { ok: false, why: 'no read_window tool' }; }
+      // Play and pause are a media key through the hands helper: no extra dependency, and it reaches whichever app owns
+      // the session. Windows only for now; Linux gets the same once the input layer lands there.
+      case 'play':
+      case 'pause':
+        return process.platform === 'win32'
+          ? await inApp([{ do: 'key', key: 'playpause' }])
+          : { ok: false, why: `no way to ${step.verb} on this platform yet` };
       default: return { ok: false, why: `no way to ${step.verb} yet` };
     }
   } catch (e) { return { ok: false, why: String(e?.message ?? e) }; }

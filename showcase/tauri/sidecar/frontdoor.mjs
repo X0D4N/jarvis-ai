@@ -72,6 +72,9 @@ export function createFrontDoor({ say, act, stop, known = () => [], media = () =
     // 4. Not a verb this layer knows: the model gets the corrected words as they were said.
     if (parsed.kind === 'none') return { handled: false, text, why: parsed.why };
 
+    // A long chain is not run unattended: more than two clauses goes to the brain, which can plan it properly.
+    if ((parsed.steps?.length ?? 0) > 2) return { handled: false, text, why: 'more than two steps in one breath' };
+
     // 3. A verb that has to ask waits here; nothing runs until he answers.
     if (parsed.readBack) {
       pending = parsed;

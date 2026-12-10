@@ -114,3 +114,12 @@ const setup = (opts = {}) => {
   assert.equal(r.kind, 'failed');
   assert.deepEqual(said, ['I could not do that, sir: no media control yet']);
 }
+
+// More than two clauses is not run unattended: it goes to the brain instead.
+{
+  const { door, acted } = setup();
+  const r = await door.handle('open youtube and search for swiggy and click the first result');
+  assert.equal(r.handled, false);
+  assert.match(r.why, /more than two steps/);
+  assert.deepEqual(acted, []);
+}

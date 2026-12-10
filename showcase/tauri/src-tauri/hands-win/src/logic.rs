@@ -482,6 +482,14 @@ pub fn vk(name: &str) -> Option<u16> {
         "end" => 0x23,
         "pageup" => 0x21,
         "pagedown" => 0x22,
+        // Media keys, so "play" and "pause" can be pressed like any other key instead of needing another dependency.
+        "playpause" | "mediaplaypause" | "play" | "pause" => 0xB3,
+        "nexttrack" | "next" => 0xB0,
+        "prevtrack" | "previous" | "prev" => 0xB1,
+        "stopmedia" => 0xB2,
+        "mute" | "volumemute" => 0xAD,
+        "volumeup" | "volup" => 0xAF,
+        "volumedown" | "voldown" => 0xAE,
         "=" => 0xBB,
         "-" => 0xBD,
         "/" => 0xBF,
@@ -499,7 +507,7 @@ pub fn vk(name: &str) -> Option<u16> {
 
 /// Keys that need the "extended" flag when sent (arrows and the block above them).
 pub fn is_extended(vk: u16) -> bool {
-    (0x21..=0x28).contains(&vk) || vk == 0x2D || vk == 0x2E
+    (0x21..=0x28).contains(&vk) || vk == 0x2D || vk == 0x2E || (0xAD..=0xB3).contains(&vk)
 }
 
 /// "cmd+a", "shift+tab", "return", "*": the modifiers (cmd is Ctrl on Windows) and the key's code.
@@ -811,6 +819,9 @@ pub fn self_test() -> Vec<(&'static str, bool)> {
         ("named and symbol keys", parse_combo("return") == Some((0, 0x0D)) && parse_combo("shift+tab") == Some((MOD_SHIFT, 0x09)) && parse_combo("*") == Some((MOD_SHIFT, 0x38)) && parse_combo("+") == Some((MOD_SHIFT, 0xBB))),
         ("cmd++ zooms in, ctrl+end goes to the end", parse_combo("cmd++") == Some((MOD_CTRL | MOD_SHIFT, 0xBB)) && parse_combo("ctrl+end") == Some((MOD_CTRL, 0x23))),
         ("unknown keys fail", parse_combo("cmd+banana").is_none() && parse_combo("").is_none()),
+        // Media keys: play and pause are keys like any other, so the verb layer needs no extra dependency.
+        ("media keys", parse_combo("playpause") == Some((0, 0xB3)) && parse_combo("pause") == Some((0, 0xB3)) && parse_combo("next") == Some((0, 0xB0)) && parse_combo("mute") == Some((0, 0xAD)) && parse_combo("vol up") == Some((0, 0xAF))),
+        ("media keys are extended", is_extended(0xB3) && is_extended(0xAD) && !is_extended(0x41)),
         ("terminals and password apps are hands-off", hands_off("cmd") == Some("Command Prompt") && hands_off("WindowsTerminal").is_some() && hands_off("KeePassXC").is_some()),
         ("everyday apps aren't", hands_off("notepad").is_none() && hands_off("msedge").is_none()),
         ("a guess a few pixels off fits the square", fit_box(&img, 100, 60, Rect::new(25.0, 5.0, 20.0, 20.0), 0) == Some(Rect::new(30.0, 10.0, 20.0, 20.0))),
