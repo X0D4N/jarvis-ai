@@ -109,7 +109,7 @@ export function parseCommand(said, { changed = [], known = [], media = false } =
   for (const { verb, re } of VERBS) {
     const m = bare.match(re);
     if (!m) continue;
-    if (verb === 'read') return { kind: 'action', verb, say: 'Reading the screen.' };
+    if (verb === 'read') return { kind: 'action', verb, say: 'Reading the screen.', steps: [{ verb }] };
     if (verb === 'diagnose') return { kind: 'action', verb, say: 'Running a diagnostic, sir.', steps: [{ verb }] };
     if (verb === 'play') {
       const target = stripTrail(m[1] ?? '');

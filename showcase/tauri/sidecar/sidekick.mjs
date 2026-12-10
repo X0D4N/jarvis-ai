@@ -2816,7 +2816,15 @@ async function runVerb(step) {
       case 'click': return FIRST_RESULT.test(String(step.target ?? '').trim()) ? await clickFirstVideo() : await inApp([{ do: 'click_text', text: step.target }]);
       case 'type': return await inApp([{ do: 'type', text: step.target }]);
       case 'scroll': return await inApp([{ do: 'scroll', direction: step.direction ?? 'down', ...(step.amount ? { amount: step.amount } : {}) }]);
-      case 'read': { const r = verbTool('read_window'); return r ? { ok: true, result: await r.execute({ target: 'front' }) } : { ok: false, why: 'no read_window tool' }; }
+      // "read the screen": the front door says its one line, then what is actually on screen goes to the brain so it is
+      // said in his words instead of a raw list of controls. Read-only: the front window, nothing else.
+      case 'read': {
+        const r = verbTool('read_window');
+        if (!r) return { ok: false, why: 'no read_window tool' };
+        const text = String(await r.execute({ target: 'front' }) ?? '');
+        if (text) enqueue(`This is what is on screen right now, for you to tell me about:\n${text}`, { byVoice: true });
+        return { ok: true, result: text };
+      }
       // "diagnose": the same report the panel's Save Diagnostics makes, plus the grammar loaded now and what the hands
       // helper reads from the front window, so a failure on his machine comes back as one file instead of a guess.
       case 'diagnose': saveDiagnostics({ spoken: true }); return { ok: true, result: 'diagnostics started' };

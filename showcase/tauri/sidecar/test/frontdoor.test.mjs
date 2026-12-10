@@ -26,6 +26,15 @@ const setup = (opts = {}) => {
   assert.deepEqual(said, ['Opening YouTube.']);
 }
 
+// "read the screen" reaches the read step. It used to reach the door with no step to run and throw.
+{
+  const { door, said, acted } = setup();
+  const r = await door.handle('read the screen');
+  assert.equal(r.kind, 'ran');
+  assert.deepEqual(acted.map((s) => s.verb), ['read']);
+  assert.deepEqual(said, ['Reading the screen.']);
+}
+
 // "diagnose" is a verb of its own, said before it starts, and it never reaches the model.
 {
   const { door, said, acted } = setup();
