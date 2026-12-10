@@ -32,6 +32,44 @@ export const serverList = (saved) => [...BUILT_IN, ...(Array.isArray(saved) ? sa
   ...(s.images === true ? { supportsImages: true } : {}),
 }))];
 
+/** The addresses setup looks at on this computer when it looks for a model that is already running: llama.cpp's
+ *  8080, Ollama's 11434 and LM Studio's 1234, then anything saved from a previous run. Loopback only: nothing here
+ *  leaves the machine. */
+export const LOCAL_PROBE_URLS = ['http://127.0.0.1:8080/v1', 'http://127.0.0.1:11434/v1', 'http://127.0.0.1:1234/v1'];
+export function probeCandidates(saved = []) {
+  const out = [...LOCAL_PROBE_URLS];
+  for (const s of Array.isArray(saved) ? saved : []) {
+    const url = s && typeof s.baseUrl === 'string' ? serverUrl(s.baseUrl) : null;
+    if (url && !out.includes(url)) out.push(url);
+  }
+  return out;
+}
+/** What a server's address says it probably is, so a card can be read at a glance. */
+export function serverLabel(baseUrl) {
+  const u = String(baseUrl ?? '');
+  if (u.includes(':11434')) return 'Ollama';
+  if (u.includes(':1234')) return 'LM Studio';
+  if (u.includes(':8080')) return 'llama.cpp';
+  try { return new URL(u).host; } catch { return u; }
+}
+
+/** What is running on this computer, asked all at once with a hard timeout each, so a silent port costs nothing and a
+ *  slow one cannot hold the setup step. Never throws. A server that answers but whose model list cannot be read is
+ *  still returned, by its address: a working server he cannot see is worse than one listed without its models. */
+export async function discoverLocal({ saved = [], probe = probeEndpoint, timeoutMs = 1500, urls = probeCandidates(saved) } = {}) {
+  const one = async (baseUrl) => {
+    const late = new Promise((resolve) => setTimeout(() => resolve(null), timeoutMs + 500));
+    try {
+      const p = await Promise.race([probe({ id: 'probe', label: serverLabel(baseUrl), baseUrl, kind: 'custom' }, { timeoutMs }), late]);
+      if (!p || !p.reachable) return null;
+      const models = (Array.isArray(p.models) ? p.models : []).map((m) => String(m?.name ?? m?.id ?? '')).filter(Boolean).slice(0, 12);
+      return { baseUrl, label: serverLabel(baseUrl), models };
+    } catch { return null; }
+  };
+  const found = await Promise.all(urls.map(one));
+  return found.filter(Boolean);
+}
+
 /** The server a local model id runs on, from the list. */
 export const serverFor = (servers, modelId) => servers.find((s) => s.id === parseLocalModelId(modelId ?? '')?.endpointId);
 

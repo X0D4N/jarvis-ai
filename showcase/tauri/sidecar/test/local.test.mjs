@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { LOCAL_API_KEY_PLACEHOLDER, getAuthStorageKeys, getModel, getModelsForProvider } from '@kenkaiiii/gg-core';
 import {
-  LMSTUDIO, MAX_SERVERS, MIN_CONTEXT, OLLAMA, OLLAMA_KEY, connectLocal, contextNote, downNote, forgetLocal, localModels, newServer, noModelsNote,
-  serverFor, serverList, serverUrl, syncLocal,
+  LMSTUDIO, MAX_SERVERS, MIN_CONTEXT, OLLAMA, OLLAMA_KEY, connectLocal, contextNote, discoverLocal, downNote, forgetLocal, localModels, newServer, noModelsNote,
+  probeCandidates, serverFor, serverLabel, serverList, serverUrl, syncLocal,
 } from '../local.mjs';
 
 const model = (rawId, o = {}) => ({ rawId, endpointId: 'ollama', contextWindow: 4096, contextWindowKnown: false, supportsTools: true, supportsImages: true, supportsThinking: true, ...o });
@@ -141,3 +141,37 @@ assert.match(contextNote(8192, gpu), /GPU box says this model has only 8k/);
 assert.equal(contextNote(MIN_CONTEXT, gpu), '');
 
 console.log('local: ok');
+
+// What setup finds on this computer: llama.cpp's 8080, Ollama's 11434, LM Studio's 1234, then anything saved, all
+// loopback. A silent port costs nothing, a slow one cannot hold the step, and a server that answers without a readable
+// model list is still offered by its address.
+{
+  assert.deepEqual(probeCandidates(), ['http://127.0.0.1:8080/v1', 'http://127.0.0.1:11434/v1', 'http://127.0.0.1:1234/v1'], 'the three usual addresses, in that order');
+  assert.ok(probeCandidates().every((u) => /^http:\/\/127\.0\.0\.1:/.test(u)), 'loopback only: nothing leaves the machine');
+  assert.deepEqual(probeCandidates([{ id: 'mine', label: 'Mine', baseUrl: 'http://127.0.0.1:9999/v1' }]).at(-1), 'http://127.0.0.1:9999/v1', 'a saved address is tried too');
+  assert.equal(probeCandidates([{ baseUrl: 'http://127.0.0.1:11434/v1' }]).length, 3, 'and not twice when it is one of the usual ones');
+  assert.equal(serverLabel('http://127.0.0.1:11434/v1'), 'Ollama');
+  assert.equal(serverLabel('http://127.0.0.1:8080/v1'), 'llama.cpp');
+  assert.equal(serverLabel('http://127.0.0.1:1234/v1'), 'LM Studio');
+
+  const answers = {
+    'http://127.0.0.1:8080/v1': { reachable: true, models: [{ name: 'qwen2.5-coder' }] },
+    'http://127.0.0.1:11434/v1': { reachable: false, reason: 'nothing there' },
+    'http://127.0.0.1:1234/v1': { reachable: true, models: [] }, // answers, but says nothing about its models
+  };
+  const seen = [];
+  const list = await discoverLocal({ probe: async (s) => { seen.push(s.baseUrl); return answers[s.baseUrl] ?? { reachable: false }; } });
+  assert.deepEqual(seen.sort(), ['http://127.0.0.1:11434/v1', 'http://127.0.0.1:1234/v1', 'http://127.0.0.1:8080/v1'], 'every address is asked, all at once');
+  assert.deepEqual(list.map((x) => x.label), ['llama.cpp', 'LM Studio'], 'what answered, and the empty-list server is not dropped');
+  assert.deepEqual(list[0].models, ['qwen2.5-coder'], 'with the model names it reported');
+  assert.deepEqual(list[1].models, [], 'a server that answers without a list is still offered, by its address');
+
+  // A probe that never answers must not hold the step: it is dropped, and the rest still come back.
+  const slow = await discoverLocal({
+    timeoutMs: 60,
+    probe: (s) => (s.baseUrl.includes('8080') ? new Promise(() => {}) : Promise.resolve({ reachable: true, models: [{ name: 'x' }] })),
+  });
+  assert.deepEqual(slow.map((x) => x.label), ['Ollama', 'LM Studio'], 'the silent one is dropped, the others are listed');
+  const threw = await discoverLocal({ probe: () => { throw new Error('boom'); } });
+  assert.deepEqual(threw, [], 'a probe that throws is not an error the guide has to handle');
+}

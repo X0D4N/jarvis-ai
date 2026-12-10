@@ -65,7 +65,7 @@ import { createFrontDoor } from './frontdoor.mjs';
 import { loadNames } from './vocab.mjs';
 import { consentChoice, nothingFound, onVideoPage, pickVideo, playing, searchPhrase, skipAd, unconfirmed, youtubeSearchUrl } from './media.mjs';
 import { JARVIS_STYLE, waiting } from './persona.mjs';
-import { OLLAMA, connectLocal, contextNote, downNote, forgetLocal, isSmallModel, newServer, noModelsNote, serverFor, serverList, syncLocal as syncServers, withWindow } from './local.mjs';
+import { OLLAMA, connectLocal, contextNote, discoverLocal, downNote, forgetLocal, isSmallModel, newServer, noModelsNote, serverFor, serverList, serverUrl, syncLocal as syncServers, withWindow } from './local.mjs';
 import { activityLogs, buildReport, frontWindowReport, redact, reportDir, reportName, reveal, run, scrubConfig, tail } from './diagnostics.mjs';
 import { grammarReport } from './verbs.mjs';
 import { detailsText, explain } from './errors.mjs';
@@ -3133,6 +3133,29 @@ async function onGuide(m) {
     config.mic = id; saveConfig(); micPick(); obState();
   }
   else if (m.type === 'ob_mictest') startMicTest();
+  else if (m.type === 'ob_local_scan') {
+    // This computer only: loopback addresses, all at once, a hard timeout each, so a slow or absent server cannot hold
+    // the step. Whatever it has is the answer; nothing here waits on a machine that is not running.
+    discoverLocal({ saved: config.localServers }).then((list) => ob({ kind: 'local_scan', list })).catch(() => ob({ kind: 'local_scan', list: [] }));
+  }
+  else if (m.type === 'ob_local_use' && typeof m.baseUrl === 'string') {
+    const url = serverUrl(m.baseUrl);
+    if (!url) return ob({ kind: 'local_use', ok: false, error: 'That address does not look right. It should start with http://, like http://127.0.0.1:8080/v1' });
+    let server = servers().find((s) => s.baseUrl === url);
+    if (!server) {
+      const made = newServer(config.localServers, { label: String(m.label || 'This computer').slice(0, 40), baseUrl: url });
+      if (made.error) return ob({ kind: 'local_use', ok: false, error: made.error });
+      config.localServers = [...(Array.isArray(config.localServers) ? config.localServers : []), made.server]; saveConfig();
+      server = serverList([made.server]).at(-1);
+    }
+    const r = await connectLocal(auth, server, { save: true, windows: local.windows }).catch(() => ({ ok: false, models: [], all: 0 }));
+    if (!r.ok) return ob({ kind: 'local_use', ok: false, error: `I could not read ${server.label}'s models. Check it is running, then try again.` });
+    const first = r.models[0];
+    if (first) { config.provider = 'local'; config.model = first.id; saveConfig(); agentStale = true; await refreshAuth(); ensureModel(); menu(); }
+    logLine('local_server', { kind: 'setup', models: r.models.length, all: r.all });
+    ob({ kind: 'local_use', ok: true, label: server.label, models: r.models.map((x) => x.name ?? x.id).slice(0, 12) });
+    obState();
+  }
   else if (m.type === 'ob_autolisten') { config.autoListen = !!m.on; saveConfig(); menu(); obState(); }
   else if (m.type === 'ob_wake' && WAKE_OK) { config.wakeWord = !!m.on; saveConfig(); agentStale = true; voiceConfig(); menu(); obState(); }
   else if (m.type === 'ob_voice_model') getVoiceModel();

@@ -59,6 +59,17 @@
       <div class="providers two" id="ai-version" role="radiogroup" aria-label="Which version of Jarvis"></div>
       <p class="lead" id="ai-lead">Sign in with an AI account you have. Using GG Coder? You're already in.</p>
       <div class="providers" id="providers"></div>
+      <div id="local-box">
+        <div class="providers" id="local-providers"></div>
+        <p class="note" id="local-note">Looking for a model on this computer…</p>
+        <form class="inline" id="local-form" hidden>
+          <div class="label-row"><label for="local-input">Address of a model on this computer</label></div>
+          <div class="field-row">
+            <span class="px field"><input id="local-input" placeholder="http://127.0.0.1:8080/v1" autocomplete="off" spellcheck="false" maxlength="300"></span>
+            <button class="px btn" type="submit">Use it</button>
+          </div>
+        </form>
+      </div>
       <div class="providers keys" id="key-providers" hidden></div>
       <form class="inline" id="code-form" hidden>
         <label for="code-input" id="code-label">Paste the code from your browser</label>

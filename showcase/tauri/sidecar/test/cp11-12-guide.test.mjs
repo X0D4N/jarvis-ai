@@ -257,6 +257,46 @@ const FAKE_KEY = 'sk-cp12-GUIDE-0123456789abcdef';
 }
 console.log('cp11-12-guide: CP-11 onboarding flow and CP-12 pasted keys ok');
 
+// The AI step looks for a model already running on this computer and offers it beside the cloud accounts. Nothing
+// found is said plainly with a field to type an address, and none of it holds the step.
+{
+  const g = openGuide();
+  await tick();
+  g.reply(state({ step: 3 }));
+  await tick();
+  assert.ok(g.sent.some((m) => m.type === 'ob_local_scan'), 'CP-12: the step asks what is running on this computer');
+  assert.match(g.$('local-note').textContent, /Looking for a model/, 'CP-12: and says it is looking without waiting for it');
+  g.reply({ kind: 'local_scan', list: [
+    { baseUrl: 'http://127.0.0.1:8080/v1', label: 'llama.cpp', models: ['qwen2.5-coder'] },
+    { baseUrl: 'http://127.0.0.1:1234/v1', label: 'LM Studio', models: [] },
+  ] });
+  await tick();
+  assert.equal(g.$('local-providers').children.length, 2, 'CP-12: one click per server that answered');
+  assert.match(g.$('local-providers').children[0].textContent, /llama\.cpp/, 'CP-12: named');
+  assert.match(g.$('local-providers').children[0].textContent, /qwen2\.5-coder/, 'CP-12: with the model it reported');
+  assert.match(g.$('local-providers').children[1].textContent, /127\.0\.0\.1:1234/, 'CP-12: a server with no readable list shows its address instead');
+  g.$('local-providers').children[0].onclick();
+  assert.deepEqual(g.sent.at(-1), { type: 'ob_local_use', baseUrl: 'http://127.0.0.1:8080/v1', label: 'llama.cpp' }, 'CP-12: one click uses it');
+  g.reply({ kind: 'local_use', ok: true, label: 'llama.cpp', models: ['qwen2.5-coder'] });
+  assert.match(g.$('local-note').textContent, /llama\.cpp is connected/, 'CP-12: and says it connected');
+}
+{
+  // Nothing running: said plainly, a field to type an address, and Continue is not held.
+  const g = openGuide();
+  await tick();
+  g.reply(state({ step: 3 }));
+  await tick();
+  g.reply({ kind: 'local_scan', list: [] });
+  await tick();
+  assert.match(g.$('local-note').textContent, /Nothing is running on this computer/, 'CP-12: nothing found is said plainly');
+  assert.equal(g.$('local-form').hidden, false, 'CP-12: he can type an address instead');
+  g.$('local-input').value = 'http://127.0.0.1:9999/v1';
+  g.submit('local-form');
+  assert.deepEqual(g.sent.at(-1), { type: 'ob_local_use', baseUrl: 'http://127.0.0.1:9999/v1' }, 'CP-12: a typed address is used as given');
+  g.reply({ kind: 'local_use', ok: false, error: 'I could not read Mine models.' });
+  assert.match(g.$('local-note').textContent, /could not read/, 'CP-12: a failure is said in the app\'s words');
+}
+
 // The voice step shows which microphone will be used, lets him change it, and proves it hears him. A laptop with an
 // internal mic and a headset is the normal case, and a wrong pick looks exactly like "it doesn't work".
 {

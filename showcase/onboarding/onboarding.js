@@ -363,6 +363,8 @@
   // always be cancelled (click its card again) or swapped for another (click that one), and gives up after
   // 3 minutes, so a browser tab closed halfway never leaves it stuck on "Waiting".
   const LOGIN_MS = 3 * 60_000;
+  // A model already running on this computer: found by asking loopback only, offered beside the cloud accounts.
+  let localScan = null, localSay = '';
   const ai = {
     busy: null, loginId: null, status: '', timer: null, mode: 'signin', key: null, keyBusy: null,
     version: null, // 'classic' | 'live' once picked here; until then the saved voice mode
@@ -399,6 +401,20 @@
         b.onclick = () => (busy ? ai.cancel() : ai.login(p));
         return b;
       }), ...(gem ? [ai.geminiCard(gem)] : []));
+      // On this computer: one click per server that answered, nothing found said plainly with a field to type an
+      // address, and Continue never waiting on any of it.
+      $('local-box').hidden = live;
+      $('local-providers').replaceChildren(...(localScan ?? []).map((sv) => {
+        const b = el('button', { className: 'px prov', type: 'button' },
+          el('span', { textContent: sv.label }), led(''),
+          el('small', { textContent: sv.models.length ? sv.models.slice(0, 2).join(', ') : sv.baseUrl.replace(/^https?:\/\//, '') }));
+        b.onclick = () => { localSay = `Using ${sv.label}…`; ai.render(); send({ type: 'ob_local_use', baseUrl: sv.baseUrl, label: sv.label }); };
+        return b;
+      }));
+      $('local-note').textContent = localSay || (localScan === null ? 'Looking for a model on this computer…'
+        : localScan.length ? 'Running on this computer now.'
+          : 'Nothing is running on this computer. Start Ollama, LM Studio or llama-server, or type its address.');
+      $('local-form').hidden = !!localScan?.length;
       $('key-providers').replaceChildren(...(state?.apikey ?? []).map((p) => {
         const busy = ai.keyBusy === p.id;
         // One line each, so fourteen fit with the key field under them: the light says Connected (and the field's label).
@@ -496,6 +512,7 @@
     },
     enter() {
       ai.render();
+      send({ type: 'ob_local_scan' }); // this computer only, and it answers with what it has rather than waiting
       setTimeout(() => at('ai') && quip(ai.ready() ? 'Already connected.' : 'Classic, or Live?'), 700);
       if (ai.ready()) setTimeout(() => at('ai') && act('hype'), 900);
       else poseFn = POSE.point(1.7, 0.05);
@@ -505,6 +522,13 @@
     leave() { if (!ai.busy) poseFn = null; },
   };
   let askId = null;
+  $('local-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = $('local-input').value.trim();
+    if (!v) return;
+    localSay = 'Checking that address…'; ai.render();
+    send({ type: 'ob_local_use', baseUrl: v });
+  });
   $('code-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const v = $('code-input').value.trim();
@@ -1479,6 +1503,13 @@
         mic.render();
         break;
       }
+      case 'local_scan': localScan = Array.isArray(msg.list) ? msg.list : []; ai.render(); break;
+      case 'local_use':
+        localSay = msg.ok
+          ? `${msg.label} is connected${msg.models?.length ? `: ${msg.models.slice(0, 2).join(', ')}` : ', but it did not name a model'}.`
+          : msg.error || 'I could not reach that address.';
+        ai.render();
+        break;
       case 'login': ai.onLogin(msg); break;
       case 'brain': brain.on(msg); break;
       case 'fish': replies.onFish(msg); break;
