@@ -37,3 +37,16 @@ assert.ok(to > from, 'the look and size lines end with a closing };');
 const quips = src.slice(from, to + 2);
 assert.ok((quips.match(/['"]/g) ?? []).length >= 8, `the slice is the quoted copy, not code: ${quips.slice(0, 80)}`);
 assert.doesNotMatch(quips, /!/, 'the look and size lines carry no exclamation marks');
+
+// The first line Jarvis says after setup, and the preview's canned chat, are the same register: nothing shouted.
+const finish = src.match(/invoke\('onboarding_finish',[^\n]*/)?.[0] ?? '';
+assert.ok(finish.includes('Here I am.'), 'the line said once setup ends is found');
+assert.doesNotMatch(finish, /!/, 'the first line after setup carries no exclamation mark');
+const demoStart = src.indexOf('const turns = [');
+const demo = src.slice(demoStart, src.indexOf('const n = (st.chatN'));
+assert.ok(demo.length > 100, 'found the preview chat turns');
+assert.doesNotMatch(demo, /!/, 'the preview chat carries no exclamation marks');
+const doneAt = src.indexOf("kind: 'chat_done'");
+const doneText = src.slice(doneAt, doneAt + 400);
+assert.doesNotMatch(doneText, /!/, 'the preview chat summary carries no exclamation marks');
+assert.doesNotMatch(src.match(/text: m\.mode === 'voice' \? ([^:]+):/)?.[1] ?? '', /!/, 'the voice-on line carries no exclamation mark');
