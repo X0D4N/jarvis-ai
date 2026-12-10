@@ -176,20 +176,27 @@ try {
 
   // The guide's hands-free default is not a label: the wake word it turns on is saved, the voice helper is told, and a
   // restart still listens, so a setup that ends hands-free stays hands-free.
-  {
-    const s = start({ platform: 'win32' });
+  // Run twice: once as this platform really is, so a Linux regression still shows up, and once as Windows, so the path
+  // the installer ships on is exercised too. Each round switches the word off first, so both prove a real transition
+  // whatever order they run in and whatever the previous round left behind.
+  const wakeRound = async ({ platform = null, as }) => {
+    const s = start({ platform });
     await hello(s);
+    s.send({ type: 'ob_wake', on: false });
+    await saved((c) => c.wakeWord === false, `CP-12 [${as}]: the wake word can be switched off`);
     const from = s.out.length;
     s.send({ type: 'ob_wake', on: true });
-    await saved((c) => c.wakeWord === true, 'CP-12: the wake word chosen in setup is saved');
-    assert.equal((await s.next((m) => m.type === 'voice_config' && m.wake === true, 'CP-12: the helper is told to listen', from)).wake, true, 'CP-12: the wake word reaches the voice helper');
+    await saved((c) => c.wakeWord === true, `CP-12 [${as}]: the wake word chosen in setup is saved`);
+    assert.equal((await s.next((m) => m.type === 'voice_config' && m.wake === true, `CP-12 [${as}]: the helper is told to listen`, from)).wake, true, `CP-12 [${as}]: the wake word reaches the voice helper`);
     await s.stop();
-    const again = start({ platform: 'win32' });
-    const vc = await again.next((m) => m.type === 'voice_config', 'CP-12: a restart sends the voice config');
-    assert.equal(vc.wake, true, 'CP-12: and the wake word is still on after a restart');
-    assert.equal((await hello(again)).wakeWord, true, 'CP-12: the guide sees it on, so the closing screen can tell the truth');
+    const again = start({ platform });
+    const vc = await again.next((m) => m.type === 'voice_config', `CP-12 [${as}]: a restart sends the voice config`);
+    assert.equal(vc.wake, true, `CP-12 [${as}]: and the wake word is still on after a restart`);
+    assert.equal((await hello(again)).wakeWord, true, `CP-12 [${as}]: the guide sees it on, so the closing screen can tell the truth`);
     await again.stop();
-  }
+  };
+  await wakeRound({ as: process.platform });
+  await wakeRound({ platform: 'win32', as: 'as Windows' });
 } finally {
   fs.rmSync(home, { recursive: true, force: true });
 }
