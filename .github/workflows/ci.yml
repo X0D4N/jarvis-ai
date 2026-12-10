@@ -283,6 +283,17 @@ jobs:
           TAURI_BUNDLES: nsis
         run: ./build.sh release --target x86_64-pc-windows-msvc
 
+      # So the installer is downloadable from the run page, not only from a published release. The guard already
+      # builds and installs it; this keeps the file for a fortnight. Uploaded before the smoke test so a failing
+      # smoke still leaves the exe to look at, with the run's own status saying whether it passed.
+      - name: Keep the installer as a run artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: jarvis-windows-x64-setup
+          path: showcase/tauri/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Smoke test the Windows installer
         shell: pwsh
         run: |
