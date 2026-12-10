@@ -1,0 +1,17 @@
+{
+  "about": "What the fork already ships. test/inventory.test.mjs fails if any name here goes missing from the live registry. Adding features is fine: add the new name here in the same commit. Removing one is a decision for the user, never a side effect.",
+  "tools": [
+    "add_connection", "connection_tools", "draw", "forget_fact", "forget_skill",
+    "install_skill", "list_commitments", "list_files", "list_jobs", "list_windows",
+    "open", "plan_steps", "read_file", "remember_commitment", "remove_connection",
+    "run_command", "save_skill", "schedule_job", "search_files", "see_photo",
+    "show_list", "snooze_reminder", "start_focus", "stop_focus", "take_screenshot",
+    "update_commitment", "update_job", "use_connection", "use_skill", "web_fetch",
+    "web_search", "write_file"
+  ],
+  "subagents": ["scout", "builder", "writer", "reviewer", "tidier"],
+  "delegateModes": ["ask", "auto"],
+  "voiceModes": ["classic", "live"],
+  "speechProviders": ["fish", "gemini"],
+  "defaults": { "voiceMode": "classic" }
+}
