@@ -512,8 +512,12 @@
     send({ type: 'answer', id: askId, text: v });
     askId = null; $('code-form').hidden = true; $('code-input').value = '';
   });
+  // His ask is a setup that ends hands-free, so the wake word starts on. It is turned on only here, when the voice step
+  // is shown, never before: nothing listens until he has reached this step and can see the switch. Turning it off is one
+  // click, and it stays off.
+  let wakeChosen = false;
   for (const [id, type, line] of [['autolisten-switch', 'ob_autolisten', "I'll listen right after."], ['wake-switch', 'ob_wake', 'Just say hey!'], ['lite-switch', 'ob_lite', 'Light and quick!']]) {
-    $(id).addEventListener('click', () => { const on = $(id).getAttribute('aria-checked') !== 'true'; $(id).setAttribute('aria-checked', String(on)); send({ type, on }); if (on) quip(line); });
+    $(id).addEventListener('click', () => { const on = $(id).getAttribute('aria-checked') !== 'true'; $(id).setAttribute('aria-checked', String(on)); send({ type, on }); if (type === 'ob_wake') wakeChosen = true; if (on) quip(line); });
   }
   $('key-toggle').addEventListener('click', () => {
     ai.mode = ai.mode === 'key' ? 'signin' : 'key';
@@ -626,6 +630,12 @@
       $('wake-row').hidden = !(state?.wakeOk ?? isMac());
       $('autolisten-switch').setAttribute('aria-checked', String(!!state?.autoListen));
       $('wake-switch').setAttribute('aria-checked', String(!!state?.wakeWord));
+      // Hands-free is the point, so the wake word comes on with this step, in the same view as its switch. An explicit
+      // off here is remembered for the rest of setup.
+      if (!wakeChosen && state?.voice && state?.wakeOk && !state?.wakeWord && !$('wake-row').hidden) {
+        $('wake-switch').setAttribute('aria-checked', 'true');
+        send({ type: 'ob_wake', on: true });
+      }
       nav();
     },
     renderLive() {
@@ -996,6 +1006,10 @@
       if (k?.snap && canSnap()) recap.append(el('dt', {}, capsEl(accelCaps(k.snap))), el('dd', { textContent: 'Ask about an area of the screen' }));
       const tray = el('span', { className: 'caps' }); const cap = el('kbd', { className: 'px cap' }); cap.innerHTML = TRAY_SVG; tray.append(cap);
       recap.append(el('dt', {}, tray), el('dd', { textContent: isMac() ? 'Everything else, in the menu bar' : 'Everything else, in the system tray' }));
+      // What he actually has, said plainly: a closing screen that overstates is worse than none.
+      const wake = !!state?.wakeWord, name = state?.wakeName || 'Jarvis', canWake = state?.wakeOk ?? isMac();
+      recap.append(el('dt', { textContent: 'Hands-free' }), el('dd', { textContent: wake ? `On. Say "Hey ${name}" and I am listening: no keys, no clicking.` : canWake ? `Off. Turn on Wake word on my Listening page, then say "Hey ${name}".` : 'No wake word on this computer: hold your talk key to talk to me.' }));
+      if (!ai.ready()) recap.append(el('dt', { textContent: 'No model yet' }), el('dd', { textContent: 'I can open things, search, and play what you ask. Everything past that waits for one: sign in from my panel.' }));
       // Windows keeps tray icons at the bottom right, and new ones start hidden behind the ^ arrow.
       const mac = isMac();
       const linux = isLinux();

@@ -254,3 +254,45 @@ const FAKE_KEY = 'sk-cp12-GUIDE-0123456789abcdef';
   assert.equal(h.$('next').disabled, false);
 }
 console.log('cp11-12-guide: CP-11 onboarding flow and CP-12 pasted keys ok');
+
+// Setup ends hands-free: the wake word is on by the time the voice step is shown, with its switch in the same view,
+// and turning it off is one click that a re-render does not undo.
+{
+  const g = openGuide();
+  await tick();
+  g.reply(state({ step: 4, replies: 'voice', wakeOk: true, wakeWord: false, wakeName: 'Jarvis' }));
+  await tick(5);
+  assert.deepEqual(g.visible(), ['step-voice'], 'CP-12: the voice step');
+  assert.equal(g.$('wake-row').hidden, false, 'CP-12: the wake switch is visible, not buried');
+  assert.equal(g.$('wake-switch').getAttribute('aria-checked'), 'true', 'CP-12: hands-free is on by default');
+  assert.ok(g.sent.some((m) => m.type === 'ob_wake' && m.on === true), 'CP-12: and the app is told to listen');
+  g.click('wake-switch');
+  assert.deepEqual(g.sent.at(-1), { type: 'ob_wake', on: false }, 'CP-12: one click turns it off');
+  assert.equal(g.$('wake-switch').getAttribute('aria-checked'), 'false');
+  g.reply(state({ step: 4, replies: 'voice', wakeOk: true, wakeWord: false, wakeName: 'Jarvis' }));
+  await tick(5);
+  assert.equal(g.$('wake-switch').getAttribute('aria-checked'), 'false', 'CP-12: an explicit off is not turned back on');
+}
+
+// The closing screen says what is true: hands-free on, off, or not available here, and what a missing model costs.
+{
+  const recapOf = async (over) => {
+    const g = openGuide();
+    await tick();
+    g.reply(state({ step: 9, ...over }));
+    await tick(5);
+    return g.$('recap').textContent;
+  };
+  const on = await recapOf({ wakeWord: true, wakeName: 'Jarvis', connected: 'anthropic' });
+  assert.match(on, /Hands-free/, 'CP-12: the recap names hands-free');
+  assert.match(on, /Say "Hey Jarvis"/, 'CP-12: and the words to say');
+  assert.doesNotMatch(on, /No model yet/, 'CP-12: with a model connected it says nothing about a missing one');
+  const off = await recapOf({ wakeWord: false, wakeOk: true, connected: 'anthropic' });
+  assert.match(off, /Off\./, 'CP-12: a wake word left off is said plainly');
+  assert.match(off, /Listening page/, 'CP-12: with where to turn it on');
+  const none = await recapOf({ wakeWord: false, wakeOk: false, connected: 'anthropic' });
+  assert.match(none, /No wake word on this computer/, 'CP-12: a platform without one is not promised it');
+  const brainless = await recapOf({ wakeWord: true, connected: null });
+  assert.match(brainless, /No model yet/, 'CP-12: a skipped brain is named');
+  assert.match(brainless, /open things, search, and play/, 'CP-12: with what still works');
+}
