@@ -48,6 +48,7 @@ export function createFrontDoor({ say, act, stop, known = () => [], media = () =
         const results = await run(waiting.steps);
         const failed = results.find((r) => r && r.ok === false);
         if (failed) say(failed.say ?? (failed.why ? `I could not do that, sir: ${failed.why}` : 'I could not do that, sir.'));
+        else if (results.find((r) => r && typeof r.say === 'string' && r.say)?.say) say(results.find((r) => r && r.say).say);
         else if (waiting.say) say(waiting.say);
         return { handled: true, kind: 'confirmed', results };
       }
@@ -90,7 +91,11 @@ export function createFrontDoor({ say, act, stop, known = () => [], media = () =
       say(failed.say ?? (failed.why ? `I could not do that, sir: ${failed.why}` : 'I could not do that, sir.'));
       return { handled: true, kind: 'failed', results };
     }
-    if (parsed.say) say(parsed.say);
+    // A step can speak for itself when it knows more than the grammar's one line does ("clicked it, but I could not
+    // confirm it started playing"): its line wins over the generic "Playing …".
+    const spoke = results.find((r) => r && typeof r.say === 'string' && r.say);
+    if (spoke) say(spoke.say);
+    else if (parsed.say) say(parsed.say);
     return { handled: true, kind: 'ran', results };
   }
 

@@ -123,3 +123,40 @@ const setup = (opts = {}) => {
   assert.match(r.why, /more than two steps/);
   assert.deepEqual(acted, []);
 }
+
+// A step that knows more than the grammar does gets to say it: "clicked it, but I could not confirm it started".
+{
+  const said = [];
+  const door = createFrontDoor({
+    say: (l) => said.push(l),
+    act: async () => ({ ok: true, say: 'I clicked "Some Video", sir, but I could not confirm it started playing.' }),
+    stop: () => {},
+    fix: (t) => ({ text: t, changed: [] }),
+  });
+  const r = await door.handle('play IShowSpeed');
+  assert.equal(r.kind, 'ran');
+  assert.deepEqual(said, ['I clicked "Some Video", sir, but I could not confirm it started playing.']);
+}
+
+// A play that found nothing says its own honest line, fallback and all, instead of the generic failure.
+{
+  const said = [];
+  const door = createFrontDoor({
+    say: (l) => said.push(l),
+    act: async () => ({ ok: false, say: 'I could not find "IShowSpeed" on YouTube, sir. The results are up; say "click the first one".' }),
+    stop: () => {},
+    fix: (t) => ({ text: t, changed: [] }),
+  });
+  const r = await door.handle('play IShowSpeed');
+  assert.equal(r.kind, 'failed');
+  assert.match(said[0], /click the first one/);
+  assert.doesNotMatch(said[0], /I could not do that, sir/);
+}
+
+// The manual fallback is a real command, not a line in a sentence: it reaches the click step.
+{
+  const { door, acted } = setup();
+  const r = await door.handle('click the first one');
+  assert.equal(r.kind, 'ran');
+  assert.deepEqual(acted.map((s) => [s.verb, s.target]), [['click', 'the first one']]);
+}

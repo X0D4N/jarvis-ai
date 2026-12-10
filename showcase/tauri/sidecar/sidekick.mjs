@@ -63,7 +63,7 @@ import { openAuth, accountKeys, fallbackModel, keyCards, keyKinds, seesImages, s
 import { needFor, whyNot } from './pick.mjs';
 import { createFrontDoor } from './frontdoor.mjs';
 import { loadNames } from './vocab.mjs';
-import { nothingFound, pickVideo, searchPhrase, youtubeSearchUrl } from './media.mjs';
+import { consentChoice, nothingFound, pickVideo, playing, searchPhrase, skipAd, unconfirmed, youtubeSearchUrl } from './media.mjs';
 import { OLLAMA, connectLocal, contextNote, downNote, forgetLocal, isSmallModel, newServer, noModelsNote, serverFor, serverList, syncLocal as syncServers, withWindow } from './local.mjs';
 import { activityLogs, buildReport, redact, reportDir, reportName, reveal, run, scrubConfig, tail } from './diagnostics.mjs';
 import { detailsText, explain } from './errors.mjs';
@@ -2793,7 +2793,7 @@ async function runVerb(step) {
       case 'open':
       case 'switch': return open ? { ok: true, result: await open.execute({ target: step.target }) } : { ok: false, why: 'no open tool' };
       case 'search': return open ? { ok: true, result: await open.execute({ target: `https://www.google.com/search?q=${encodeURIComponent(step.target)}` }) } : { ok: false, why: 'no open tool' };
-      case 'click': return await inApp([{ do: 'click_text', text: step.target }]);
+      case 'click': return FIRST_RESULT.test(String(step.target ?? '').trim()) ? await clickFirstVideo() : await inApp([{ do: 'click_text', text: step.target }]);
       case 'type': return await inApp([{ do: 'type', text: step.target }]);
       case 'scroll': return await inApp([{ do: 'scroll', direction: step.direction ?? 'down', ...(step.amount ? { amount: step.amount } : {}) }]);
       case 'read': { const r = verbTool('read_window'); return r ? { ok: true, result: await r.execute({ target: 'front' }) } : { ok: false, why: 'no read_window tool' }; }
@@ -2809,7 +2809,29 @@ async function runVerb(step) {
   } catch (e) { return { ok: false, why: String(e?.message ?? e) }; }
 }
 // "play X" makes a page play: search YouTube, then click the first real result. No model in the path, so it cannot
-// invent a video, and a page with no results says so instead of pressing play on nothing.
+// invent a video, and a page with no results says so instead of pressing play on nothing. It answers a first-visit
+// cookie wall, skips the pre-roll once the Skip button is live, and only calls it done when the player shows Pause.
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// "click the first one" is the manual route out of a failed automatic click, so it has to be a real command.
+const FIRST_RESULT = /^(?:the\s+)?first\s+(?:one|result|video|link)$/i;
+
+/** The front window's controls, or null when it cannot be read (no hands helper, no window yet). */
+async function frontControls() {
+  try { const res = await hands('ui', 'front'); return Array.isArray(res?.controls) ? res.controls : []; } catch { return null; }
+}
+
+/** Click something by the words on it: no id, so no read_window needed first. */
+const clickLabel = (text) => inApp([{ do: 'click_text', text }]);
+
+async function clickFirstVideo() {
+  const controls = await frontControls();
+  if (!controls) return { ok: false, why: 'I could not read the window' };
+  const pick = pickVideo(controls);
+  if (!pick) return { ok: false, say: 'I could not see a video on this page, sir.' };
+  const clicked = await clickLabel(pick.label);
+  return clicked.ok ? { ok: true, say: `Playing ${pick.label}.` } : clicked;
+}
+
 async function playThing(target) {
   const phrase = searchPhrase(target);
   if (!phrase) return { ok: false, say: 'Play what, sir?' };
@@ -2817,15 +2839,28 @@ async function playThing(target) {
   const open = verbTool('open');
   if (!open) return { ok: false, why: 'no open tool' };
   try { await open.execute({ target: youtubeSearchUrl(phrase) }); } catch (e) { return { ok: false, why: String(e?.message ?? e) }; }
-  // The page needs a moment; read it a few times rather than sleeping a fixed guess.
-  for (let i = 0; i < 8; i++) {
-    await new Promise((r) => setTimeout(r, 700));
-    try {
-      const res = await hands('ui', 'front');
-      const pick = pickVideo(res?.controls ?? []);
-      if (pick) return await inApp([{ do: 'click', id: pick.id }]);
-    } catch { /* still loading, or the window is not up yet */ }
+
+  let clicked = null;
+  // About ten seconds of looking: long enough for a slow page and a short ad, short enough that he is not waiting.
+  for (let i = 0; i < 14; i++) {
+    await sleep(700);
+    const controls = await frontControls();
+    if (!controls) continue;
+    const consent = consentChoice(controls);
+    if (consent) { await clickLabel(consent); continue; }
+    if (clicked) {
+      const skip = skipAd(controls);
+      if (skip) { await clickLabel(skip); continue; }
+      if (playing(controls)) return { ok: true, say: `Playing ${clicked}.` };
+      continue;
+    }
+    const pick = pickVideo(controls);
+    if (!pick) continue;
+    const done = await clickLabel(pick.label);
+    if (done.ok) clicked = pick.label;
   }
+  // Clicked but nothing to prove it started: say that, rather than claim it or say nothing.
+  if (clicked) return { ok: false, say: unconfirmed(clicked) };
   return { ok: false, say: nothingFound(phrase) };
 }
 

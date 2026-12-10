@@ -38,5 +38,37 @@ export function pickVideo(controls = []) {
   return link ?? rows[0] ?? null;
 }
 
-/** What to say when there is nothing to play, so the failure is honest and specific. */
-export const nothingFound = (phrase) => `I could not find "${phrase}" on YouTube, sir.`;
+// A first-visit cookie wall sits in front of the results. Reject is preferred: it is the one that keeps tracking off
+// and still lets the page through.
+const CONSENT_REJECT = /^(reject all|reject|decline( all)?|only necessary( cookies)?|necessary only|no thanks|do not consent)$/i;
+const CONSENT_ACCEPT = /^(accept all|accept|i agree|agree|got it|allow all)$/i;
+const SKIP = /^(skip|skip ad|skip ads|skip advertisement|skip ads \d+|skip \d+)$/i;
+const PLAYING = /^(pause|pause video|pause playback|pause \(k\))$/i;
+
+const labels = (controls = []) => controls
+  .filter((c) => c && typeof c.id === 'number')
+  .map((c) => ({ id: c.id, label: String(c.label ?? c.value ?? '').trim() }))
+  .filter((c) => c.label);
+
+/** The button to answer a cookie/consent wall with, or null when there is none. Reject wins over accept. */
+export function consentChoice(controls = []) {
+  const rows = labels(controls);
+  return rows.find((c) => CONSENT_REJECT.test(c.label))?.label ?? rows.find((c) => CONSENT_ACCEPT.test(c.label))?.label ?? null;
+}
+
+/** The "Skip ad" button, once it is clickable, or null. */
+export function skipAd(controls = []) {
+  return labels(controls).find((c) => SKIP.test(c.label))?.label ?? null;
+}
+
+/** Whether the player is actually running: YouTube shows a Pause button only while something plays. */
+export function playing(controls = []) {
+  return labels(controls).some((c) => PLAYING.test(c.label));
+}
+
+/** What to say when there is nothing to play, so the failure is honest and specific and the fallback is reachable. */
+export const nothingFound = (phrase) =>
+  `I could not find "${phrase}" on YouTube, sir. The results are up; say "click the first one".`;
+
+/** What to say when the click landed but playback could not be confirmed: never silence, never a claim. */
+export const unconfirmed = (title) => `I clicked "${title}", sir, but I could not confirm it started playing.`;
