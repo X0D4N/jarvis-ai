@@ -12,6 +12,7 @@ import { ASK, BLOCK, checkDrawAction, checkFetch, checkOpen, checkRead, checkWri
 import { CARDS, DrawArgs, LIMITS, checkDraw, createLists, createParts, createPhotos, describeParts, faviconFor, pickTextMatch, quizNote, resolveTargets, wholeLines } from './draw.mjs';
 import { plain } from './intro.mjs';
 import { linuxSession, seesPointer } from './platform.mjs';
+import { captureLinuxWindow, listLinuxWindows } from './linuxdesk.mjs';
 import { addCommitment, forgetFact, getCommitment, parseDue, parseRepeat, repeatLabel, updateCommitment } from './store.mjs';
 import { snoozeTarget, snoozeUntil } from './snooze.mjs';
 import { addJob, getJob, jobsText, removeJob, updateJob } from './jobs.mjs';
@@ -368,6 +369,19 @@ export function createTools({ allowActions, ui, ask, openUrl, onCommitments, foc
     const dims = lastShot?.unmapped ? ` (it doesn't line up with the window on screen, so don't point or click by its pixels; use visible words)` : size ? shotUnits(...size, scale) : '';
     return { content: [{ type: 'text', text: `Screenshot of ${what}${dims}.` }, await imageBlock(file, 'image/jpeg')] };
   }
+  // One window's picture on Linux: the desktop's own window list says where it is, grim takes it. Null when either
+  // is missing, so the app's whole-desktop capture still runs.
+  async function linuxWindowShot(file, t) {
+    const spec = t === 'front' ? 'front' : t.startsWith('window:') ? t : `app:${t}`;
+    const got = await captureLinuxWindow({ file, spec, run, read: (f) => fs.readFile(f) });
+    if (!got) return null;
+    const { win, size } = got;
+    const scale = pointScale();
+    lastShot = size ? { ...shotMap(win.bounds, ...size, scale), bounds: win.bounds, win: win.id, turn } : null;
+    const what = `the ${win.app || 'app'} window${win.title ? ` "${win.title}"` : ''}`;
+    return { content: [{ type: 'text', text: `Screenshot of ${what}${size ? shotUnits(...size, scale) : ''}.` }, await imageBlock(file, 'image/png')] };
+  }
+
   // target: "screen", "front" (the window you're working in), an app name ("browser", "Safari", "Figma"),
   // or "window:<id>" from list_windows. Apps that are open but hidden or minimised are brought forward.
   async function screenshot({ target = 'screen' } = {}, ctx) {
@@ -403,6 +417,11 @@ export function createTools({ allowActions, ui, ask, openUrl, onCommitments, foc
       const data = (await fs.readFile(file)).toString('base64');
       fs.unlink(file).catch(() => {});
       return { content: [{ type: 'text', text: `Screenshot of the main display${iw ? shotUnits(iw, ih, scale, 'draw') : ''}.` }, { type: 'image', mediaType: 'image/jpeg', data }] };
+    }
+    // Linux: one window, when the desktop can say where it is (Hyprland, Sway); the whole desktop below when it can't.
+    if (LINUX && t !== 'screen') {
+      const shot = await linuxWindowShot(file, t).catch(() => null);
+      if (shot) return shot;
     }
     if (!LINUX) throw new Error(`Screenshots aren't available on ${process.platform}.`);
     // Linux: the app takes it (the X screen, or the desktop's screenshot portal on Wayland), shrunk to Claude's cap,
@@ -825,6 +844,18 @@ export function createTools({ allowActions, ui, ask, openUrl, onCommitments, foc
       description: "Look at the user's screen. target: 'front' = just the window they're working in (best default when they say 'this' or 'here'), an app name like 'browser', 'Safari', 'Figma' or 'Notes' (works even if it's hidden behind other windows), 'window:<id>' from list_windows, or 'screen' for everything.",
       parameters: z.object({ target: z.string().optional() }), execute: screenshot,
     },
+    // Linux has no hands helper yet, so the window list comes from the desktop itself.
+    ...(LINUX && !HANDS ? [
+      {
+        name: 'list_windows', description: 'List the open app windows (app, title, id), front to back.',
+        parameters: z.object({}),
+        execute: async () => {
+          const wins = await listLinuxWindows({ run });
+          if (!wins) throw new Error("This desktop doesn't say which windows are open, so ask for a screenshot of the whole screen instead.");
+          return wins.map((w) => `window:${w.id}  ${w.app || 'app'}${w.title ? ` — ${w.title}` : ''}${w.front ? '  (frontmost app)' : ''}`).join('\n') || 'No windows open.';
+        },
+      },
+    ] : []),
     // The hands helper's tools: on macOS always (they explain what's missing), elsewhere when the helper is there.
     ...(process.platform === 'darwin' || HANDS ? [
       {
