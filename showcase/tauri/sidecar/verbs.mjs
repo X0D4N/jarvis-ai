@@ -111,19 +111,33 @@ export function parseCommand(said, { changed = [], known = [], media = false } =
     const resolved = near.length === 1 ? near[0] : target;
     const destructive = DESTRUCTIVE.test(`${verb} ${resolved}`);
     const readBack = destructive || !!repaired || resolved !== target;
-    const say = readBack ? readBackLine(verb, resolved) : undefined;
+    const say = announce(verb, resolved);
+    const ask = readBack ? readBackLine(verb, resolved) : undefined;
     const why = repaired ? `name repaired from "${repaired.from}"` : resolved !== target ? 'object completed from a half-heard name' : destructive ? 'destructive' : undefined;
     return {
       kind: 'action',
       verb,
       target: resolved,
       readBack,
-      steps: [{ verb, target: resolved, readBack, say, why }],
-      ...(say ? { say } : {}),
+      steps: [{ verb, target: resolved, readBack, say, ask, why }],
+      say,
+      ...(ask ? { ask } : {}),
       ...(why ? { why } : {}),
     };
   }
   return { kind: 'none', why: 'not a verb this layer knows' };
+}
+
+function announce(verb, target) {
+  switch (verb) {
+    case 'open': return `Opening ${target}.`;
+    case 'search': return `Searching for ${target}.`;
+    case 'click': return `Clicking ${target}.`;
+    case 'type': return 'Typing it in.';
+    case 'switch': return `Switching to ${target}.`;
+    case 'read': return 'Reading the screen.';
+    default: return `${verb} ${target}.`;
+  }
 }
 
 function readBackLine(verb, target) {

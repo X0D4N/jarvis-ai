@@ -33,7 +33,8 @@ assert.equal(parseCommand('open Chrome').readBack, false);
   const changed = [{ from: 'i show speed', to: 'IShowSpeed' }];
   const p = parseCommand('open IShowSpeed', { changed });
   assert.equal(p.readBack, true);
-  assert.match(p.say, /Open "IShowSpeed", sir\?/);
+  assert.match(p.ask, /Open "IShowSpeed", sir\?/);
+  assert.equal(p.say, 'Opening IShowSpeed.');
   assert.match(p.why, /name repaired/);
 }
 

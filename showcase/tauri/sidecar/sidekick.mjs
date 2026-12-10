@@ -61,6 +61,8 @@ import { createActivity } from './activity.mjs';
 import { canCircle, canSnap, cleanMics, highlightChord, talkChords, hasHands, hasHotkeys, hasVoice, hasWakeWord, linuxSession, micTrouble, needsVoiceModel, platformLine, samePair, seesPointer, writeChord, writeChords } from './platform.mjs';
 import { openAuth, accountKeys, fallbackModel, keyCards, keyKinds, seesImages, signInCards } from './providers.mjs';
 import { needFor, whyNot } from './pick.mjs';
+import { createFrontDoor } from './frontdoor.mjs';
+import { loadNames } from './vocab.mjs';
 import { OLLAMA, connectLocal, contextNote, downNote, forgetLocal, isSmallModel, newServer, noModelsNote, serverFor, serverList, syncLocal as syncServers, withWindow } from './local.mjs';
 import { activityLogs, buildReport, redact, reportDir, reportName, reveal, run, scrubConfig, tail } from './diagnostics.mjs';
 import { detailsText, explain } from './errors.mjs';
@@ -2773,7 +2775,46 @@ async function onHighlight(area) {
   } finally { snapping = false; fs.unlink(file).catch(() => {}); }
 }
 // Words said while the talk or highlight keys were held, maybe with an area circled with the highlight keys.
+// ---------- the front door: stop, then the verbs he says, then the brain ----------
+// One place decides what a spoken command means before a model sees it, so "open YouTube" never waits on a model and
+// "stop" never runs as an action. What it cannot place is handed to the brain with the corrected words.
+const NAMED_APPS = ['Chrome', 'Firefox', 'Edge', 'Notepad', 'Explorer', 'Settings', 'Spotify', 'Slack', 'Discord', 'Terminal', 'PowerShell', 'Word', 'Excel', 'VS Code'];
+const verbTool = (name) => tools.find((t) => t.name === name);
+async function inApp(steps) {
+  const t = verbTool('act_in_app');
+  if (!t) return { ok: false, why: 'this platform has no hands helper' };
+  try { return { ok: true, result: await t.execute({ target: 'front', steps }) }; } catch (e) { return { ok: false, why: String(e?.message ?? e) }; }
+}
+async function runVerb(step) {
+  const open = verbTool('open');
+  try {
+    switch (step.verb) {
+      case 'open':
+      case 'switch': return open ? { ok: true, result: await open.execute({ target: step.target }) } : { ok: false, why: 'no open tool' };
+      case 'search': return open ? { ok: true, result: await open.execute({ target: `https://www.google.com/search?q=${encodeURIComponent(step.target)}` }) } : { ok: false, why: 'no open tool' };
+      case 'click': return await inApp([{ do: 'click_text', text: step.target }]);
+      case 'type': return await inApp([{ do: 'type', text: step.target }]);
+      case 'scroll': return await inApp([{ do: 'scroll', direction: step.direction ?? 'down', ...(step.amount ? { amount: step.amount } : {}) }]);
+      case 'read': { const r = verbTool('read_window'); return r ? { ok: true, result: await r.execute({ target: 'front' }) } : { ok: false, why: 'no read_window tool' }; }
+      default: return { ok: false, why: `no way to ${step.verb} yet` };
+    }
+  } catch (e) { return { ok: false, why: String(e?.message ?? e) }; }
+}
+const frontDoor = createFrontDoor({
+  say: (line) => say(line),
+  stop: () => { const cancelled = busy; if (busy) logLine('stopped', { by: 'voice stop' }); endIntro(); controller?.abort(); speech.stop(); ink.stop(cancelled); },
+  known: () => [...loadNames().map((n) => n.name), ...NAMED_APPS],
+  media: () => false,
+  act: runVerb,
+});
+
 async function onSpoken(text, area) {
+  // A drawing on screen means he is pointing at something, so that goes straight to the brain.
+  if (!area?.file) {
+    const door = await frontDoor.handle(text);
+    if (door.handled) return;
+    if (door.text) text = door.text;
+  }
   if (!area?.file) return enqueue(text, { interrupt: true, image: takeSnap(), byVoice: true });
   try {
     await fitImage(area.file);
