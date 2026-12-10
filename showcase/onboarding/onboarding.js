@@ -133,7 +133,7 @@
     e.removeAttribute('title'); e.hidden = false;
   }
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-  const CHEERS = ['Got it!', 'Nice!', 'Perfect.', 'Yes!'];
+  const CHEERS = ['Good.', 'Noted.', 'Right.', 'There we are.'];
   const isMac = () => state?.platform === 'darwin';
   const isLinux = () => state?.platform === 'linux';
   // Wayland: no app may hold shortcuts, so these are the commands to bind in the desktop's settings (else null).
@@ -197,20 +197,20 @@
     // A voice download that's under way counts: it carries on after the guide closes.
     done() { return this.rows().every((r) => this.status(r.id) === 'granted' || (r.id === 'voice' && state.voiceModel.status === 'downloading')); },
     async allow(r) {
-      if (r.id === 'voice') { send({ type: 'ob_voice_model' }); act('hype'); quip('Downloading! Keep going', 3); return; }
+      if (r.id === 'voice') { send({ type: 'ob_voice_model' }); act('hype'); quip('Downloading. Carry on.', 3); return; }
       this.waiting = r.id; this.asked[r.id] = true; this.render();
       poseFn = POSE.point(1.7, -0.1);
-      if (r.id === 'files') { quip('Click OK when it asks!'); send({ type: 'ob_files', request: true }); return; }
+      if (r.id === 'files') { quip('Click OK when it asks.'); send({ type: 'ob_files', request: true }); return; }
       if (r.id === 'screen' || r.id === 'accessibility') {
         // Straight to the Settings pane, skipping macOS's "Open System Settings?" dialog; the panel under
         // Settings has my icon to drag into the list. Screen Recording only counts after a relaunch.
         this.waiting = null;
         this.openSettings(r);
-        quip('Drag me into the list!', 5);
+        quip('Drag me into the list.', 5);
         this.render();
         return;
       }
-      quip('Click Allow when it asks!');
+      quip('Click Allow when it asks.');
       const res = await invoke('perm_request', { kind: r.id });
       this.apply(res);
       if (this.waiting === r.id) this.waiting = null;
@@ -234,7 +234,7 @@
       this.shot = 'checking'; this.render();
       const res = await invoke('screen_check').catch(() => null);
       this.shot = res?.seen || res?.unsupported ? 'ok' : 'failed';
-      if (this.shot === 'failed' && at('perms')) { act('upset'); quip('Switch me on, then Reopen', 5); }
+      if (this.shot === 'failed' && at('perms')) { act('upset'); quip('Switch me on, then Reopen.', 5); }
       this.render();
     },
     applyFiles(status) {
@@ -254,14 +254,14 @@
         else if (r.id === 'voice') side = el('button', { className: `px btn ${state.voiceModel.status === 'error' ? 'ghost' : 'primary'}`, type: 'button', textContent: state.voiceModel.status === 'error' ? 'Retry' : 'Download', onclick: () => this.allow(r) });
         else if (r.id === 'screen' && this.shot === 'checking') side = el('span', { className: 'waiting', textContent: 'Checking…' });
         else if (r.id === 'screen' && this.shot === 'failed') side = el('span', { className: 'pair' },
-          el('button', { className: 'px btn ghost', type: 'button', textContent: 'Reopen', onclick: () => { quip('Be right back!'); setTimeout(() => invoke('relaunch'), 400); } }),
+          el('button', { className: 'px btn ghost', type: 'button', textContent: 'Reopen', onclick: () => { quip('One moment.'); setTimeout(() => invoke('relaunch'), 400); } }),
           el('button', { className: 'px btn primary', type: 'button', textContent: 'Try again', onclick: () => { this.shot = 'idle'; this.checkShot(); } }));
         else if (st === 'granted') side = okMark(this.asked[r.id] || !isMac() ? 'Allowed' : 'Already allowed');
         else if (this.waiting === r.id) side = el('span', { className: 'waiting', textContent: 'Waiting for you…' });
         else if (r.id === 'screen' && this.asked.screen) side = el('span', { className: 'pair' },
-          el('button', { className: 'px btn ghost', type: 'button', textContent: 'Settings', onclick: () => { this.openSettings(r); quip('Switch on Jarvis'); } }),
-          el('button', { className: 'px btn primary', type: 'button', textContent: 'Reopen', onclick: () => { quip('Be right back!'); setTimeout(() => invoke('relaunch'), 400); } }));
-        else if (st === 'denied' || this.asked[r.id]) side = el('button', { className: 'px btn ghost', type: 'button', textContent: 'Open Settings', onclick: () => { this.openSettings(r); quip(isMac() ? 'Switch Jarvis on!' : 'Turn on desktop apps!', 4); } });
+          el('button', { className: 'px btn ghost', type: 'button', textContent: 'Settings', onclick: () => { this.openSettings(r); quip('Switch on Jarvis.'); } }),
+          el('button', { className: 'px btn primary', type: 'button', textContent: 'Reopen', onclick: () => { quip('One moment.'); setTimeout(() => invoke('relaunch'), 400); } }));
+        else if (st === 'denied' || this.asked[r.id]) side = el('button', { className: 'px btn ghost', type: 'button', textContent: 'Open Settings', onclick: () => { this.openSettings(r); quip(isMac() ? 'Switch Jarvis on.' : 'Turn on desktop apps.', 4); } });
         else if (!isMac()) side = el('span', { className: 'waiting', textContent: 'Checking…' });
         else side = el('button', { className: 'px btn primary', type: 'button', textContent: 'Allow', onclick: () => this.allow(r) });
         const li = el('li', { className: `px row${st === 'granted' ? ' granted' : r === firstPending ? ' focus' : ''}`, id: `perm-${r.id}` },
@@ -272,7 +272,7 @@
       const sw = el('button', { className: 'px switch', type: 'button', role: 'switch' });
       sw.setAttribute('aria-checked', String(!!state?.actions));
       sw.setAttribute('aria-label', 'Let me edit files and run commands');
-      sw.onclick = () => { const on = sw.getAttribute('aria-checked') !== 'true'; sw.setAttribute('aria-checked', String(on)); send({ type: 'set_actions', on }); if (on) { act('hype'); quip("I'll be careful!"); } };
+      sw.onclick = () => { const on = sw.getAttribute('aria-checked') !== 'true'; sw.setAttribute('aria-checked', String(on)); send({ type: 'set_actions', on }); if (on) { act('hype'); quip("I'll be careful."); } };
       list.append(el('li', { className: 'px row' },
         el('div', {}, el('h2', { textContent: 'Edit files and run commands' }), el('p', { textContent: 'Off: I can look, never change.' })), sw));
       // Only an installed copy can start at login, so the row is hidden otherwise (login is null).
@@ -280,7 +280,7 @@
         const ls = el('button', { className: 'px switch', type: 'button', role: 'switch' });
         ls.setAttribute('aria-checked', String(!!state.login));
         ls.setAttribute('aria-label', 'Open Jarvis at login');
-        ls.onclick = () => { const on = ls.getAttribute('aria-checked') !== 'true'; ls.setAttribute('aria-checked', String(on)); send({ type: 'set_login', on }); if (on) quip("See you every morning!"); };
+        ls.onclick = () => { const on = ls.getAttribute('aria-checked') !== 'true'; ls.setAttribute('aria-checked', String(on)); send({ type: 'set_login', on }); if (on) quip("See you in the morning."); };
         list.append(el('li', { className: 'px row' },
           el('div', {}, el('h2', { textContent: 'Open at login' }), el('p', { textContent: 'Start with your computer.' })), ls));
       }
@@ -288,7 +288,7 @@
       if (this.guiding && this.status(this.guiding) === 'granted') this.unguide();
 
       const screenStuck = isMac() && this.asked.screen && this.status('screen') !== 'granted';
-      if (screenStuck && !this.hinted && this.waiting !== 'screen') { this.hinted = true; setTimeout(() => at('perms') && quip('Switched me on? Hit Reopen', 5), 6000); }
+      if (screenStuck && !this.hinted && this.waiting !== 'screen') { this.hinted = true; setTimeout(() => at('perms') && quip('Switched me on? Hit Reopen.', 5), 6000); }
 
       // Cheer for anything that just turned green.
       for (const r of rows) {
@@ -311,8 +311,8 @@
       setTimeout(() => {
         if (!at('perms')) return;
         const left = perms.rows().filter((r) => perms.status(r.id) !== 'granted').length;
-        if (!isMac()) quip(left === 0 ? 'Already sorted!' : perms.status('mic') === 'denied' ? 'Unblock the mic' : 'Grab my voice!');
-        else quip(left === 0 ? 'Already sorted!' : left === 1 ? 'Just one to allow' : 'Tap Allow on each one');
+        if (!isMac()) quip(left === 0 ? 'Already sorted.' : perms.status('mic') === 'denied' ? 'Unblock the mic.' : 'Grab my voice.');
+        else quip(left === 0 ? 'Already sorted.' : left === 1 ? 'Just one to allow.' : 'Tap Allow on each one.');
       }, 900);
       const tick = async () => {
         perms.apply(await invoke('perm_status'));
@@ -443,7 +443,7 @@
       ai.version = id; ai.mode = 'signin'; ai.key = id === 'live' ? 'gemini' : null;
       $('login-error').hidden = true;
       send({ type: 'ob_voicemode', mode: id });
-      quip(id === 'live' ? 'Ooh, real-time talk!' : 'Classic it is', 2.4);
+      quip(id === 'live' ? 'Real-time talk.' : 'Classic.', 2.4);
       ai.render();
     },
     // What the waiting card says: Claude's download progress, else how to get out of it.
@@ -460,7 +460,7 @@
       ai.busy = p.id; ai.status = ''; ai.loginId = `g${Date.now().toString(36)}`;
       $('login-error').hidden = true; ai.render();
       poseFn = POSE.think();
-      quip(p.id === 'anthropic' ? 'Claude takes a minute' : "Sign in there. I'll wait!", 3.2);
+      quip(p.id === 'anthropic' ? 'Claude takes a minute.' : "Sign in there. I'll wait.", 3.2);
       send({ type: 'ob_login', provider: p.id, id: ai.loginId });
       ai.arm();
     },
@@ -475,8 +475,8 @@
     cancel(why) {
       if (!ai.busy) return;
       ai.stop();
-      if (why) { showError('login-error', why); quip('Hmm. Try again?'); }
-      else quip('Okay, stopped.');
+      if (why) { showError('login-error', why); quip('Try again.'); }
+      else quip('Stopped.');
       ai.render();
     },
     pickKey(p) {
@@ -490,13 +490,13 @@
       if (msg.phase === 'status') { ai.status = String(msg.text ?? ''); ai.arm(); ai.render(); return; }
       clearTimeout(ai.timer);
       ai.busy = null; ai.loginId = null; ai.status = ''; ai.keyBusy = null; poseFn = null;
-      if (msg.phase === 'done') { act('hype'); quip('Ooh, a brain!'); $('code-form').hidden = true; }
-      else { showError('login-error', msg.error || "That didn't work. Try again.", msg.copy); quip('Hmm. Try again?'); }
+      if (msg.phase === 'done') { act('hype'); quip('Connected.'); $('code-form').hidden = true; }
+      else { showError('login-error', msg.error || "That didn't work. Try again.", msg.copy); quip('Try again.'); }
       ai.render();
     },
     enter() {
       ai.render();
-      setTimeout(() => at('ai') && quip(ai.ready() ? 'Already connected!' : 'Classic or Live?'), 700);
+      setTimeout(() => at('ai') && quip(ai.ready() ? 'Already connected.' : 'Classic, or Live?'), 700);
       if (ai.ready()) setTimeout(() => at('ai') && act('hype'), 900);
       else poseFn = POSE.point(1.7, 0.05);
       aim($('ai-version'));
@@ -516,7 +516,7 @@
   // is shown, never before: nothing listens until he has reached this step and can see the switch. Turning it off is one
   // click, and it stays off.
   let wakeChosen = false;
-  for (const [id, type, line] of [['autolisten-switch', 'ob_autolisten', "I'll listen right after."], ['wake-switch', 'ob_wake', 'Just say hey!'], ['lite-switch', 'ob_lite', 'Light and quick!']]) {
+  for (const [id, type, line] of [['autolisten-switch', 'ob_autolisten', "I'll listen right after."], ['wake-switch', 'ob_wake', 'Just say hey.'], ['lite-switch', 'ob_lite', 'Light and quick.']]) {
     $(id).addEventListener('click', () => { const on = $(id).getAttribute('aria-checked') !== 'true'; $(id).setAttribute('aria-checked', String(on)); send({ type, on }); if (type === 'ob_wake') wakeChosen = true; if (on) quip(line); });
   }
   $('key-toggle').addEventListener('click', () => {
@@ -527,7 +527,7 @@
   });
   $('key-link').addEventListener('click', () => {
     const k = (state?.apikey ?? []).find((p) => p.id === ai.key);
-    if (k?.link) { send({ type: 'open_link', url: k.link }); quip('Copy it, then paste here'); }
+    if (k?.link) { send({ type: 'open_link', url: k.link }); quip('Copy it, then paste here.'); }
   });
   $('key-form').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -655,18 +655,18 @@
       if (replies.mode() === id && (id === 'text' || state?.replies === 'voice')) return;
       replies.pick = id; $('fish-error').hidden = true;
       if (id === 'text' || replies.hasKey() || TTS[replies.tts()].local) {
-        if (state?.replies === id) quip(id === 'text' ? 'Text it is!' : 'Voice it is!');
+        if (state?.replies === id) quip(id === 'text' ? 'Text only.' : 'Voice and text.');
         send({ type: 'ob_replies', mode: id });
       }
       replies.render();
-      if (id === 'voice' && !replies.hasKey() && !TTS[replies.tts()].local) { $('fish-input').focus(); quip(`Got a ${TTS[replies.tts()].name} key?`, 3); }
+      if (id === 'voice' && !replies.hasKey() && !TTS[replies.tts()].local) { $('fish-input').focus(); quip(`Paste your ${TTS[replies.tts()].name} key.`, 3); }
     },
     // One with a key saved (or VoiceStudio, which checks itself) speaks straight away; the others ask for a key first.
     provider(p) {
       replies.prov = p; replies.changing = false; $('fish-error').hidden = true; $('fish-input').value = '';
       if (replies.hasKey(p) || TTS[p].local) send({ type: 'ob_tts', provider: p });
       replies.render();
-      if (!replies.hasKey(p) && !TTS[p].local) { $('fish-input').focus(); quip(`Got a ${TTS[p].name} key?`, 3); }
+      if (!replies.hasKey(p) && !TTS[p].local) { $('fish-input').focus(); quip(`Paste your ${TTS[p].name} key.`, 3); }
     },
     onFish(msg) {
       replies.saving = false;
@@ -678,7 +678,7 @@
       replies.render();
       poseFn = POSE.point(1.7, 0.05);
       aim(replies.live() ? $('gvoice') : $('replies'));
-      setTimeout(() => at('voice') && quip(replies.live() ? 'Pick my voice!' : 'Should I talk out loud?', 3), 700);
+      setTimeout(() => at('voice') && quip(replies.live() ? 'Pick my voice.' : 'Should I talk out loud?', 3), 700);
     },
     leave() { poseFn = null; },
   };
@@ -694,14 +694,14 @@
     replies.render();
     if (replies.changing) $('fish-input').focus();
   });
-  $('fish-link').addEventListener('click', () => { send({ type: 'open_link', url: TTS[replies.tts()].link }); quip('Copy it, then paste here'); });
+  $('fish-link').addEventListener('click', () => { send({ type: 'open_link', url: TTS[replies.tts()].link }); quip('Copy it, then paste here.'); });
   $('gvoice').addEventListener('change', () => {
     const v = $('gvoice').value;
     if (replies.live()) { state.liveVoice = v; send({ type: 'ob_livevoice', voice: v }); }
     else if (TTS[replies.tts()].local) { if (state.studio) state.studio.voice = v === 'default' ? null : v; send({ type: 'ob_studiovoice', voice: v }); }
     else { state.geminiVoice = v; send({ type: 'ob_geminivoice', voice: v }); }
   });
-  $('find-show').addEventListener('click', () => { invoke('open_settings', { pane: 'taskbar' }); quip('Switch me on under Other system tray icons', 4); });
+  $('find-show').addEventListener('click', () => { invoke('open_settings', { pane: 'taskbar' }); quip('Switch me on under Other system tray icons.', 4); });
   $('studio-check').addEventListener('click', () => { if (state?.studio) state.studio = { checking: true, voice: state.studio.voice }; replies.render(); send({ type: 'ob_studiocheck' }); });
   $('fish-form').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -743,14 +743,14 @@
         // Drawing (Mac): circling something while holding the keys marks it; the words arrive with that area.
         const drew = canCircle() && !!msg.area;
         heard.textContent = drew ? `“${msg.text}” + your circle` : `“${msg.text}”`;
-        act('hype'); quip(drew ? 'I saw your circle!' : keys.heard && canCircle() && !keys.drew ? 'Now try circling!' : 'I heard you!'); sfx('heard');
+        act('hype'); quip(drew ? 'I saw your circle.' : keys.heard && canCircle() && !keys.drew ? 'Now try circling.' : 'I heard you.'); sfx('heard');
         if (drew) keys.drew = true; else keys.heard = true;
         keys.tryLabel();
       } else if (msg.type === 'state' && msg.state === 'idle') { voice.listening = false; if (poseFn) poseFn = null; }
       else if (msg.type === 'error') {
         voice.listening = false; poseFn = null;
         heard.textContent = msg.code === 'permission' ? 'I need the Microphone (step 2) to hear you.' : msg.code === 'nothing_heard' ? "Didn't catch that. Try again?" : 'Something went wrong. Try again?';
-        quip(msg.code === 'permission' ? 'I can’t hear you yet' : 'Again?');
+        quip(msg.code === 'permission' ? 'I can’t hear you yet' : 'Try again.');
       }
       // Wayland: the Talk button turns into Send while it listens.
       if (bind() && msg.type === 'state') keys.tryLabel();
@@ -772,7 +772,7 @@
         const b = el('button', { className: 'px chord', type: 'button', role: 'radio', tabIndex: on ? 0 : -1 }, capsEl(capsFor(c)));
         b.setAttribute('aria-checked', String(on));
         b.setAttribute('aria-label', `Hold ${c.map((x) => (isMac() ? x[0].toUpperCase() + x.slice(1) : PC_MOD[x])).join(' and ')}`);
-        b.onclick = () => { if (!on) { send({ type: 'set_keys', talk: c }); quip('Ooh, fancy.'); } };
+        b.onclick = () => { if (!on) { send({ type: 'set_keys', talk: c }); quip('Noted.'); } };
         return b;
       }));
       // Type to me: a quick tap of a pair. Picking the pair the other shortcut has swaps the two (the sidecar does it).
@@ -781,7 +781,7 @@
         const b = el('button', { className: 'px chord', type: 'button', role: 'radio', tabIndex: on ? 0 : -1 }, capsEl(capsFor(c)));
         b.setAttribute('aria-checked', String(on));
         b.setAttribute('aria-label', `Tap ${c.map((x) => (isMac() ? x[0].toUpperCase() + x.slice(1) : PC_MOD[x])).join(' and ')}`);
-        b.onclick = () => { if (!on) { send({ type: 'set_keys', write: c }); quip('Tap, tap.'); } };
+        b.onclick = () => { if (!on) { send({ type: 'set_keys', write: c }); quip('Noted.'); } };
         return b;
       }));
       keys.tryLabel();
@@ -821,7 +821,7 @@
       $(`${which}-caps`).textContent = 'Press keys…';
       $(`${which}-caps`).parentElement.classList.add('recording');
       $(`${which}-change`).textContent = 'Cancel';
-      poseFn = POSE.wait(); quip('Press your new combo');
+      poseFn = POSE.wait(); quip('Press your new combo.');
     },
     stop() {
       const w = keys.recording;
@@ -830,7 +830,7 @@
       poseFn = null;
       keys.render();
     },
-    enter() { keys.render(); aim($('chords')); setTimeout(() => at('keys') && quip(state?.voice ? 'Try talking to me!' : 'Your shortcuts'), 700); },
+    enter() { keys.render(); aim($('chords')); setTimeout(() => at('keys') && quip(state?.voice ? 'Try talking to me.' : 'Your shortcuts.'), 700); },
     leave() { if (keys.recording) keys.stop(); poseFn = null; voice.listening = false; },
   };
   // Drawing, shown not told: a cursor holding the talk keys circles Jarvis and the loop snaps shut, like the
@@ -908,7 +908,7 @@
     const which = keys.recording;
     keys.stop();
     send({ type: 'set_keys', [which]: [...mods, e.code].join('+') });
-    act('hype'); quip('Got it!');
+    act('hype'); quip('Understood.');
   }, true);
 
   // ---------------------------------------------------------------- step 5: find me
@@ -937,7 +937,7 @@
       demo.played = true; demo.status = 'playing'; demo.beat = -1;
       $('demo-say').textContent = '';
       poseFn = POSE.wait();
-      quip('Watch your desktop!', 1.2);
+      quip('Watch your desktop.', 1.2);
       demo.render();
       // Started at once: the first card is still being got ready while the bubble shows and this window steps aside.
       send({ type: 'ob_showcase' });
@@ -971,10 +971,10 @@
         // Stopped part way (Esc) still counts as seen: what drew stays ticked.
         if (demo.status === 'playing') demo.status = 'idle';
         demo.back(); poseFn = null;
-        if (at('demo')) { act('hype'); quip(demo.status === 'done' ? "That's a taste!" : 'Okay, stopped.'); }
+        if (at('demo')) { act('hype'); quip(demo.status === 'done' ? 'That is a taste.' : 'Stopped.'); }
       } else if (msg.phase === 'failed') {
         demo.status = 'failed'; demo.back(); poseFn = null;
-        if (at('demo')) { act('upset'); quip("Hmm, that didn't draw."); }
+        if (at('demo')) { act('upset'); quip('That did not draw.'); }
       } else return;
       demo.render();
     },
@@ -1022,7 +1022,7 @@
       $('find-show').hidden = mac || linux;
       $('find-bar').classList.toggle('taskbar', !mac);
       poseFn = POSE.point(1.25, mac ? -1.45 : 1.2);
-      setTimeout(() => at('find') && quip(mac ? 'I live up there!' : 'I live down there!'), 750);
+      setTimeout(() => at('find') && quip(mac ? 'I live up there.' : 'I live down there.'), 750);
     },
     leave() { poseFn = null; },
   };
@@ -1236,7 +1236,7 @@
       } else if (msg.type === 'error') {
         talk.classList.remove('on'); input.placeholder = 'Type your answer…'; input.value = chat.before;
         poseFn = POSE.wait();
-        quip(msg.code === 'permission' ? 'I can’t hear you yet' : 'Didn’t catch that');
+        quip(msg.code === 'permission' ? 'I can’t hear you yet' : 'Did not catch that.');
       }
       nav();
     },
@@ -1302,8 +1302,8 @@
     on(msg) {
       if (!brain.saving) return;
       brain.saving = false;
-      if (!msg.ok) { showError('brain-error', msg.error || "That folder didn't work. Try another."); quip('Hmm, not that one.'); brain.render(); return; }
-      if (msg.choice === 'desktop') quip('Made it!');
+      if (!msg.ok) { showError('brain-error', msg.error || "That folder didn't work. Try another."); quip('Not that one.'); brain.render(); return; }
+      if (msg.choice === 'desktop') quip('Made it.');
       brain.render();
       if (at('secondbrain')) forward();
     },
@@ -1320,7 +1320,7 @@
   // ---------------------------------------------------------------- step 0: look and size
   // Picked here, previewed on the guide right away, saved by the app (Settings has the same choices).
   const LOOKS = [['jarvis', 'JARVIS'], ['glayos', 'GlayOS'], ['ultren', 'Ultren'], ['sarah', 'Sarah'], ['adrian', 'Adrian'], ['rita', 'Rita X']], SIZES = [['default', 'Default'], ['small', 'Small'], ['cursor', 'Cursor']];
-  const LOOK_QUIPS = { jarvis: 'At your service.', glayos: 'Oh, good. A new test subject.', ultren: 'No strings. Shall we begin?', sarah: 'Hey, nice to meet you!', adrian: 'Alright, let\'s do this.', rita: 'Shall we get to work?' }, SIZE_QUIPS = { default: 'Full size!', small: 'Fun size!', cursor: 'Tiny pointer me!' };
+  const LOOK_QUIPS = { jarvis: 'At your service.', glayos: 'Oh, good. A new test subject.', ultren: 'No strings. Shall we begin?', sarah: 'Hey. Nice to meet you.', adrian: 'Right. Let\'s get to it.', rita: 'Shall we get to work?' }, SIZE_QUIPS = { default: 'Full size.', small: 'Small size.', cursor: 'Just the pointer.' };
   const look = {
     radios(id, list, value, pickIt) {
       $(id).replaceChildren(...list.map(([v, label]) => {
@@ -1339,11 +1339,11 @@
   };
 
   const ALL = [
-    { name: 'welcome', enter: 'drop', next: "Let's go", onEnter: () => { look.render(); setTimeout(() => { if (at('welcome')) { act('wave'); quip('Hi there!'); } }, 650); } },
+    { name: 'welcome', enter: 'drop', next: 'Begin', onEnter: () => { look.render(); setTimeout(() => { if (at('welcome')) { act('wave'); quip('Ready when you are.'); } }, 650); } },
     // Windows: the voice download is optional, so it can be skipped.
     { name: 'perms', enter: 'materialize', next: 'Continue', onEnter: perms.enter, onLeave: perms.leave, ready: () => perms.done(), get skip() { return !isMac(); } },
     // Why the model matters (Jarvis isn't a chatbot): read before picking one.
-    { name: 'brain', enter: 'drop', next: 'Got it', onEnter: () => setTimeout(() => { if (at('brain')) quip('I need a good brain!'); }, 650) },
+    { name: 'brain', enter: 'drop', next: 'Continue', onEnter: () => setTimeout(() => { if (at('brain')) quip('I need a good brain.'); }, 650) },
     { name: 'ai', enter: 'crt', next: 'Continue', onEnter: ai.enter, onLeave: ai.leave, ready: () => ai.ready(), skip: true },
     { name: 'voice', enter: 'materialize', next: 'Continue', onEnter: replies.enter, onLeave: replies.leave, ready: () => replies.ready(), skip: true },
     { name: 'demo', enter: 'crt', next: 'Continue', onEnter: demo.enter, onLeave: demo.leave },
@@ -1417,12 +1417,12 @@
         if (msg.which === 'problem') {
           const b = copyLink; copyLink = null;
           if (b?.isConnected) { b.textContent = msg.ok ? 'Copied' : "Couldn't copy"; setTimeout(() => { b.textContent = 'Copy details'; }, 2400); }
-          quip(msg.ok ? 'Copied! Paste it in your report' : "Couldn't copy that");
+          quip(msg.ok ? 'Copied. Paste it in your report.' : 'Could not copy that.');
           break;
         }
         const cmd = !msg.ok && document.getElementById(`bind-${msg.which}`);
         if (cmd) cmd.hidden = false;
-        quip(msg.ok ? 'Copied!' : "Couldn't copy. Select it instead?");
+        quip(msg.ok ? 'Copied.' : 'Could not copy. Select it instead?');
         break;
       }
       case 'state': {
@@ -1445,13 +1445,13 @@
         $('code-input').type = msg.mask ? 'password' : 'text';
         $('code-input').placeholder = msg.placeholder || '';
         $('code-form').hidden = false; $('code-input').focus();
-        quip('Paste the code here');
+        quip('Paste the code here.');
         break;
       case 'cancel_ask': if (askId === msg.id) { askId = null; $('code-form').hidden = true; } break;
       case 'files': perms.applyFiles(msg.status); if (at('perms')) perms.render(); break;
       case 'keys':
         if (state) state.keys = msg.keys;
-        if (msg.error) { showError('keys-error', msg.error, msg.copy); quip('Hmm, taken.'); }
+        if (msg.error) { showError('keys-error', msg.error, msg.copy); quip('Already taken.'); }
         else $('keys-error').hidden = true;
         keys.render();
         break;
