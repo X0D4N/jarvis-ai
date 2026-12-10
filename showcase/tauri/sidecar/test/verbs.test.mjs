@@ -57,10 +57,50 @@ for (const said of ['click delete', 'click send', 'open the pay page', 'search f
 }
 
 // What the grammar does not know falls through, so the model gets it.
-for (const said of ['play the latest video of IShowSpeed', 'remind me at six', 'how many files are on my desktop']) {
+for (const said of ['remind me at six', 'how many files are on my desktop', 'mute the speakers']) {
   assert.equal(parseCommand(said).kind, 'none', said);
 }
 assert.equal(parseCommand('').kind, 'none');
 
 // The coverage list is what the report claims.
-assert.deepEqual(covers(), ['open', 'search', 'click', 'type', 'switch', 'read', 'scroll']);
+assert.deepEqual(covers(), ['open', 'search', 'click', 'type', 'switch', 'read', 'play', 'scroll']);
+
+// Compounds: his own failure sentence is two verbs and must not go to the model.
+{
+  const p = parseCommand('open YouTube and play the latest video of IShowSpeed');
+  assert.equal(p.compound, true);
+  assert.deepEqual(p.steps.map((s) => s.verb), ['open', 'play']);
+  assert.equal(p.steps[0].target, 'YouTube');
+  assert.match(p.steps[1].target, /latest video of IShowSpeed/);
+}
+assert.deepEqual(parseCommand('open youtube then search for swiggy').steps.map((s) => s.verb), ['open', 'search']);
+assert.deepEqual(parseCommand('open chrome and then click the reply button').steps.map((s) => s.verb), ['open', 'click']);
+
+// If one half is not a verb, the whole sentence goes to the model rather than half of it running.
+assert.equal(parseCommand('open youtube and make me a sandwich').kind, 'none');
+assert.equal(parseCommand('remind me at six and open chrome').kind, 'none');
+
+// A destructive step holds the chain where it stands and asks before anything runs.
+{
+  const p = parseCommand('click delete and open chrome');
+  assert.equal(p.readBack, true);
+  assert.equal(p.holdAt, 0);
+  assert.match(p.ask, /Click "delete"\?/);
+}
+// A safe chain runs without asking.
+assert.equal(parseCommand('open youtube and search for swiggy').readBack, false);
+
+// Media verbs: play with a target, pause, and "stop the music" pausing rather than stopping Jarvis.
+{
+  const p = parseCommand('play the latest video of IShowSpeed');
+  assert.deepEqual([p.verb, p.target], ['play', 'the latest video of IShowSpeed']);
+}
+assert.equal(parseCommand('pause').verb, 'pause');
+assert.equal(parseCommand('stop the music').verb, 'pause');
+assert.equal(parseCommand('resume').verb, 'play');
+{
+  const p = parseCommand('play');
+  assert.equal(p.readBack, true);
+  assert.match(p.ask, /Play what, sir\?/);
+  assert.equal(parseCommand('play', { media: true }).readBack, false, 'a media app in front is enough');
+}

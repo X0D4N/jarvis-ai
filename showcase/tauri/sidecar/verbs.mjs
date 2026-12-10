@@ -21,6 +21,9 @@ const DESTRUCTIVE = /\b(delete|remove|uninstall|send|submit|post|pay|buy|purchas
 /** Spoken lead-ins that carry no meaning, dropped before the grammar runs. */
 const LEAD = /^(?:(?:hey|ok|okay|jarvis|please|can you|could you|would you|i want you to|i need you to|go ahead and|just)[ ,]+)+/i;
 
+/** Media verbs: "stop the music" pauses the music, it does not stop the assistant. */
+const MEDIA_PAUSE = /^(?:pause|pause (?:the )?(?:music|video|playback|song|track)|stop (?:the )?(?:music|video|playback|song|track))$/i;
+
 const VERBS = [
   { verb: 'open', re: /^(?:open|launch|start|run|bring up)\s+(.+)$/i },
   { verb: 'search', re: /^(?:search|google|look up|find)\s+(?:for\s+)?(.+)$/i },
@@ -28,6 +31,7 @@ const VERBS = [
   { verb: 'type', re: /^(?:type|write|type out|enter)\s+(.+)$/i },
   { verb: 'switch', re: /^(?:switch to|go to|focus|jump to|show me)\s+(.+)$/i },
   { verb: 'read', re: /^(?:read(?: the screen| this| that| it)?|what(?:'s| is) on (?:the )?screen|read (?:me )?(?:the )?screen)$/i },
+  { verb: 'play', re: /^(?:play|resume|unpause)(?:\s+(.+))?$/i },
   { verb: 'scroll', re: /^scroll(?:\s+(up|down|left|right))?(?:\s+(?:by\s+)?(\d+))?(?:\s+(?:to the end|to the bottom|to the top))?$/i },
 ];
 
@@ -44,20 +48,49 @@ const stripTrail = (s) => clean(clean(s).replace(TRAIL, ''));
  * @returns {{kind:'stop'|'action'|'none', verb?:string, target?:string, direction?:string, amount?:number,
  *            readBack?:boolean, ask?:string, say?:string, why?:string}}
  */
-export function parseCommand(said, { changed = [], known = [] } = {}) {
+export function parseCommand(said, { changed = [], known = [], media = false } = {}) {
   const text = clean(said);
   if (!text) return { kind: 'none', why: 'nothing was said' };
 
-  // 1. Stop first, anywhere in the line: "stop stop", "okay stop", "no never mind".
+  // 1. Stop first, anywhere in the line: "stop stop", "okay stop", "no never mind". "Stop the music" is media.
   const words = text.toLowerCase().replace(LEAD, '');
   const first = words.split(' ')[0];
+  if (MEDIA_PAUSE.test(words)) return { kind: 'action', verb: 'pause', say: 'Paused.' };
   if (STOP_FIRST.has(first) || STOP_PHRASES.some((re) => re.test(words))) return { kind: 'stop', verb: 'stop', say: 'Stopped.' };
+
+  // Compound: "open YouTube and play the latest video" is two verbs. Only when both halves are verbs this layer knows;
+  // otherwise the whole sentence goes to the model rather than half of it running.
+  const parts = clean(text).split(/\s*(?:,?\s+and then|,?\s+then|,?\s+and)\s+/i).filter(Boolean);
+  if (parts.length > 1) {
+    const steps = parts.map((part) => parseCommand(part, { changed, known, media }));
+    if (steps.some((st) => st.kind === 'none')) return { kind: 'none', why: 'one half of a compound is not a verb this layer knows' };
+    if (steps.some((st) => st.kind === 'stop')) return { kind: 'stop', verb: 'stop', say: 'Stopped.' };
+    const flat = steps.flatMap((st) => st.steps ?? [st]);
+    const holdAt = flat.findIndex((st) => st.readBack);
+    return {
+      kind: 'action',
+      compound: true,
+      steps: flat,
+      verb: flat[0].verb,
+      target: flat[0].target,
+      readBack: holdAt >= 0,
+      holdAt,
+      ...(holdAt >= 0 ? { ask: flat[holdAt].ask ?? flat[holdAt].say, why: flat[holdAt].why } : { say: flat.map((st) => st.say ?? st.verb).join(' Then ') }),
+    };
+  }
 
   const bare = clean(text.replace(LEAD, ''));
   for (const { verb, re } of VERBS) {
     const m = bare.match(re);
     if (!m) continue;
     if (verb === 'read') return { kind: 'action', verb, say: 'Reading the screen.' };
+    if (verb === 'play') {
+      const target = stripTrail(m[1] ?? '');
+      // With a target, or with a media app in front, it can act. With neither, it says what it needs instead of guessing.
+      if (!target && !media) return { kind: 'action', verb, target: '', readBack: true, ask: 'Play what, sir?', why: 'no target and no media app in front' };
+      const say = target ? `Playing ${target}.` : 'Playing.';
+      return { kind: 'action', verb, target, readBack: false, say, steps: [{ verb, target, readBack: false, say }] };
+    }
     if (verb === 'scroll') {
       const direction = (m[1] ?? 'down').toLowerCase();
       const amount = m[2] ? Number(m[2]) : undefined;
@@ -72,18 +105,22 @@ export function parseCommand(said, { changed = [], known = [] } = {}) {
     // Half-heard or ambiguous object: say what it might be, in one line, and wait.
     const near = known.filter((k) => k.toLowerCase() !== target.toLowerCase() && (k.toLowerCase().startsWith(target.toLowerCase()) || target.toLowerCase().startsWith(k.toLowerCase())));
     if (near.length > 1) {
-      return { kind: 'action', verb, target, readBack: true, ask: `Which one, sir: ${near.slice(0, 3).join(', ')}?`, why: 'ambiguous object' };
+      const ask = `Which one, sir: ${near.slice(0, 3).join(', ')}?`;
+      return { kind: 'action', verb, target, readBack: true, ask, why: 'ambiguous object', steps: [{ verb, target, readBack: true, ask, why: 'ambiguous object' }] };
     }
     const resolved = near.length === 1 ? near[0] : target;
     const destructive = DESTRUCTIVE.test(`${verb} ${resolved}`);
     const readBack = destructive || !!repaired || resolved !== target;
+    const say = readBack ? readBackLine(verb, resolved) : undefined;
+    const why = repaired ? `name repaired from "${repaired.from}"` : resolved !== target ? 'object completed from a half-heard name' : destructive ? 'destructive' : undefined;
     return {
       kind: 'action',
       verb,
       target: resolved,
       readBack,
-      ...(readBack ? { say: readBackLine(verb, resolved) } : {}),
-      ...(repaired ? { why: `name repaired from "${repaired.from}"` } : resolved !== target ? { why: 'object completed from a half-heard name' } : destructive ? { why: 'destructive' } : {}),
+      steps: [{ verb, target: resolved, readBack, say, why }],
+      ...(say ? { say } : {}),
+      ...(why ? { why } : {}),
     };
   }
   return { kind: 'none', why: 'not a verb this layer knows' };
