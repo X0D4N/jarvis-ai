@@ -1,0 +1,957 @@
+{
+ "note": "A live YouTube results page for \"lo-fi beats\", read as Windows UIA reports it: link names cut at 80 characters, geometry in [x,y,w,h], no addresses.",
+ "captured": "2026-12-10",
+ "expected": {
+  "id": 61,
+  "label": "Best of lofi hip hop 2021 ✨ [beats to relax/study to] 6 hours, 10 minutes",
+  "href": "https://www.youtube.com/watch?v=n61ULEU7CO0"
+ },
+ "controls": [
+  {
+   "id": 3,
+   "role": "link",
+   "label": "Sign in",
+   "bounds": [
+    1159,
+    8,
+    105,
+    40
+   ]
+  },
+  {
+   "id": 5,
+   "role": "link",
+   "label": "Home",
+   "bounds": [
+    4,
+    60,
+    64,
+    76
+   ]
+  },
+  {
+   "id": 6,
+   "role": "link",
+   "label": "Shorts",
+   "bounds": [
+    4,
+    136,
+    64,
+    76
+   ]
+  },
+  {
+   "id": 7,
+   "role": "link",
+   "label": "Subscriptions",
+   "bounds": [
+    4,
+    212,
+    64,
+    76
+   ]
+  },
+  {
+   "id": 8,
+   "role": "link",
+   "label": "You",
+   "bounds": [
+    4,
+    288,
+    64,
+    76
+   ]
+  },
+  {
+   "id": 9,
+   "role": "link",
+   "label": "Learn more",
+   "bounds": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": 10,
+   "role": "link",
+   "label": "Dopamine without Distraction",
+   "bounds": [
+    612,
+    130,
+    237,
+    21
+   ]
+  },
+  {
+   "id": 11,
+   "role": "link",
+   "label": "Dopamine without Distraction",
+   "bounds": [
+    612,
+    130,
+    237,
+    21
+   ]
+  },
+  {
+   "id": 12,
+   "role": "link",
+   "label": "Brain.fm’s functional music is designed from the bottom up to affect your brain.",
+   "bounds": [
+    612,
+    160,
+    422,
+    14
+   ]
+  },
+  {
+   "id": 13,
+   "role": "link",
+   "label": "Brain.fm’s functional music is designed from the bottom up to affect your brain.",
+   "bounds": [
+    612,
+    160,
+    422,
+    14
+   ]
+  },
+  {
+   "id": 14,
+   "role": "link",
+   "label": "View Channel",
+   "bounds": [
+    359,
+    508,
+    117,
+    40
+   ]
+  },
+  {
+   "id": 15,
+   "role": "link",
+   "label": "Mix",
+   "bounds": [
+    484,
+    508,
+    85,
+    40
+   ]
+  },
+  {
+   "id": 16,
+   "role": "link",
+   "label": "YouTube Music",
+   "bounds": [
+    577,
+    508,
+    159,
+    40
+   ]
+  },
+  {
+   "id": 17,
+   "role": "link",
+   "label": "Mix",
+   "bounds": [
+    120,
+    576,
+    360,
+    211
+   ]
+  },
+  {
+   "id": 18,
+   "role": "link",
+   "label": "Mix - Lo-Fi Beats",
+   "bounds": [
+    120,
+    786,
+    144,
+    22
+   ]
+  },
+  {
+   "id": 19,
+   "role": "link",
+   "label": "3:46",
+   "bounds": [
+    496,
+    576,
+    360,
+    211
+   ]
+  },
+  {
+   "id": 20,
+   "role": "link",
+   "label": "Light at the end of the tunnel 3 minutes, 46 seconds",
+   "bounds": [
+    496,
+    786,
+    229,
+    22
+   ]
+  },
+  {
+   "id": 21,
+   "role": "link",
+   "label": "D.I.O.D.O - Topic",
+   "bounds": [
+    496,
+    812,
+    85,
+    14
+   ]
+  },
+  {
+   "id": 22,
+   "role": "link",
+   "label": "3:18",
+   "bounds": [
+    872,
+    576,
+    360,
+    211
+   ]
+  },
+  {
+   "id": 23,
+   "role": "link",
+   "label": "just with my guitar 3 minutes, 18 seconds",
+   "bounds": [
+    872,
+    786,
+    156,
+    22
+   ]
+  },
+  {
+   "id": 24,
+   "role": "link",
+   "label": "D.I.O.D.O - Topic",
+   "bounds": [
+    872,
+    812,
+    85,
+    14
+   ]
+  },
+  {
+   "id": 25,
+   "role": "link",
+   "label": "3:28",
+   "bounds": [
+    1248,
+    576,
+    360,
+    211
+   ]
+  },
+  {
+   "id": 26,
+   "role": "link",
+   "label": "total relax 3 minutes, 28 seconds",
+   "bounds": [
+    1248,
+    786,
+    137,
+    22
+   ]
+  },
+  {
+   "id": 27,
+   "role": "link",
+   "label": "D.I.O.D.O - Topic",
+   "bounds": [
+    1248,
+    812,
+    85,
+    14
+   ]
+  },
+  {
+   "id": 28,
+   "role": "link",
+   "label": "4:38",
+   "bounds": [
+    1624,
+    576,
+    360,
+    211
+   ]
+  },
+  {
+   "id": 29,
+   "role": "link",
+   "label": "Lofi For your ears 4 minutes, 38 seconds",
+   "bounds": [
+    1624,
+    786,
+    149,
+    22
+   ]
+  },
+  {
+   "id": 30,
+   "role": "link",
+   "label": "D.I.O.D.O - Topic",
+   "bounds": [
+    1624,
+    812,
+    85,
+    14
+   ]
+  },
+  {
+   "id": 31,
+   "role": "link",
+   "label": "2:12",
+   "bounds": [
+    2000,
+    576,
+    360,
+    211
+   ]
+  },
+  {
+   "id": 32,
+   "role": "link",
+   "label": "Boat to drift 2 minutes, 12 seconds",
+   "bounds": [
+    2000,
+    786,
+    130,
+    22
+   ]
+  },
+  {
+   "id": 33,
+   "role": "link",
+   "label": "D.I.O.D.O - Topic",
+   "bounds": [
+    2000,
+    812,
+    85,
+    14
+   ]
+  },
+  {
+   "id": 34,
+   "role": "link",
+   "label": "2:56",
+   "bounds": [
+    2376,
+    576,
+    360,
+    211
+   ]
+  },
+  {
+   "id": 35,
+   "role": "link",
+   "label": "Base De Rap Nostalgica 2 minutes, 56 seconds",
+   "bounds": [
+    2376,
+    786,
+    207,
+    22
+   ]
+  },
+  {
+   "id": 36,
+   "role": "link",
+   "label": "Beats Instrumental Lofi - Topic",
+   "bounds": [
+    2376,
+    812,
+    162,
+    14
+   ]
+  },
+  {
+   "id": 37,
+   "role": "link",
+   "label": "2:56",
+   "bounds": [
+    2752,
+    576,
+    360,
+    211
+   ]
+  },
+  {
+   "id": 38,
+   "role": "link",
+   "label": "Cold night 2 minutes, 56 seconds",
+   "bounds": [
+    2752,
+    786,
+    133,
+    22
+   ]
+  },
+  {
+   "id": 39,
+   "role": "link",
+   "label": "D.I.O.D.O - Topic",
+   "bounds": [
+    2752,
+    812,
+    85,
+    14
+   ]
+  },
+  {
+   "id": 40,
+   "role": "link",
+   "label": "3:23",
+   "bounds": [
+    3128,
+    576,
+    360,
+    211
+   ]
+  },
+  {
+   "id": 41,
+   "role": "link",
+   "label": "Base De Rap Sad 3 minutes, 23 seconds",
+   "bounds": [
+    3128,
+    786,
+    207,
+    22
+   ]
+  },
+  {
+   "id": 42,
+   "role": "link",
+   "label": "Beats Instrumental Lofi - Topic",
+   "bounds": [
+    3128,
+    812,
+    162,
+    14
+   ]
+  },
+  {
+   "id": 43,
+   "role": "link",
+   "label": "4:17",
+   "bounds": [
+    3504,
+    576,
+    360,
+    211
+   ]
+  },
+  {
+   "id": 44,
+   "role": "link",
+   "label": "Inner peace 4 minutes, 17 seconds",
+   "bounds": [
+    3504,
+    786,
+    118,
+    22
+   ]
+  },
+  {
+   "id": 45,
+   "role": "link",
+   "label": "V I B E - Topic",
+   "bounds": [
+    3504,
+    812,
+    73,
+    14
+   ]
+  },
+  {
+   "id": 46,
+   "role": "link",
+   "label": "2:54",
+   "bounds": [
+    3880,
+    576,
+    360,
+    211
+   ]
+  },
+  {
+   "id": 47,
+   "role": "link",
+   "label": "Instrumental De Rap Melancolico 2 minutes, 54 seconds",
+   "bounds": [
+    3880,
+    786,
+    261,
+    22
+   ]
+  },
+  {
+   "id": 48,
+   "role": "link",
+   "label": "Beats Instrumental Lofi - Topic",
+   "bounds": [
+    3880,
+    812,
+    162,
+    14
+   ]
+  },
+  {
+   "id": 49,
+   "role": "link",
+   "label": "Now playing",
+   "bounds": [
+    96,
+    876,
+    500,
+    281
+   ]
+  },
+  {
+   "id": 50,
+   "role": "link",
+   "label": "lofi hip hop radio 📚 beats to relax/study to",
+   "bounds": [
+    612,
+    876,
+    341,
+    26
+   ]
+  },
+  {
+   "id": 51,
+   "role": "link",
+   "label": "Lofi Girl",
+   "bounds": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": 52,
+   "role": "link",
+   "label": "Go to channel Lofi Girl",
+   "bounds": [
+    612,
+    932,
+    32,
+    26
+   ]
+  },
+  {
+   "id": 53,
+   "role": "link",
+   "label": "Lofi Girl",
+   "bounds": [
+    644,
+    936,
+    41,
+    18
+   ]
+  },
+  {
+   "id": 54,
+   "role": "link",
+   "label": "Holiday season is approaching 2026 Christmas playlist available now: https://lnk",
+   "bounds": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": 55,
+   "role": "link",
+   "label": "Learn more",
+   "bounds": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": 56,
+   "role": "link",
+   "label": "The Most-Loved Piano App for 50+",
+   "bounds": [
+    612,
+    1175,
+    278,
+    21
+   ]
+  },
+  {
+   "id": 57,
+   "role": "link",
+   "label": "The Most-Loved Piano App for 50+",
+   "bounds": [
+    612,
+    1175,
+    278,
+    21
+   ]
+  },
+  {
+   "id": 58,
+   "role": "link",
+   "label": "More adults are starting music again—slowly and happily.",
+   "bounds": [
+    612,
+    1205,
+    305,
+    14
+   ]
+  },
+  {
+   "id": 59,
+   "role": "link",
+   "label": "More adults are starting music again—slowly and happily.",
+   "bounds": [
+    612,
+    1205,
+    305,
+    14
+   ]
+  },
+  {
+   "id": 60,
+   "role": "link",
+   "label": "6:10:586:10:58Now playing",
+   "bounds": [
+    96,
+    1450,
+    500,
+    281
+   ]
+  },
+  {
+   "id": 61,
+   "role": "link",
+   "label": "Best of lofi hip hop 2021 ✨ [beats to relax/study to] 6 hours, 10 minutes",
+   "bounds": [
+    612,
+    1450,
+    401,
+    26
+   ]
+  },
+  {
+   "id": 62,
+   "role": "link",
+   "label": "Lofi Girl",
+   "bounds": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": 63,
+   "role": "link",
+   "label": "Go to channel Lofi Girl",
+   "bounds": [
+    612,
+    1506,
+    32,
+    26
+   ]
+  },
+  {
+   "id": 64,
+   "role": "link",
+   "label": "Lofi Girl",
+   "bounds": [
+    644,
+    1510,
+    41,
+    18
+   ]
+  },
+  {
+   "id": 65,
+   "role": "link",
+   "label": "Listen on Spotify, Apple music and more → https://fanlink.tv/BestofLofi2021 The ",
+   "bounds": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": 66,
+   "role": "link",
+   "label": "New",
+   "bounds": [
+    96,
+    1803,
+    219,
+    329
+   ]
+  },
+  {
+   "id": 67,
+   "role": "link",
+   "label": "Lofi Beats to Study to 🌆 Chicago Rooftop at Night 🚆 Chill Hip Hop for Studying",
+   "bounds": [
+    96,
+    2140,
+    183,
+    44
+   ]
+  },
+  {
+   "id": 68,
+   "role": "link",
+   "label": "New",
+   "bounds": [
+    331,
+    1803,
+    219,
+    329
+   ]
+  },
+  {
+   "id": 69,
+   "role": "link",
+   "label": "Floating Rooftops - Chill Lo-Fi Beats to Relax, Focus and Dream | Pure Nostalgic",
+   "bounds": [
+    331,
+    2140,
+    183,
+    44
+   ]
+  },
+  {
+   "id": 70,
+   "role": "link",
+   "label": "New",
+   "bounds": [
+    566,
+    1803,
+    219,
+    329
+   ]
+  },
+  {
+   "id": 71,
+   "role": "link",
+   "label": "Midnight Ink & Paper • Lofi Beats for Creative Flow",
+   "bounds": [
+    566,
+    2140,
+    183,
+    44
+   ]
+  },
+  {
+   "id": 72,
+   "role": "link",
+   "label": "New",
+   "bounds": [
+    802,
+    1803,
+    219,
+    329
+   ]
+  },
+  {
+   "id": 73,
+   "role": "link",
+   "label": "[BLUE UNFOLDS]✨ Cozy lofi beats for studying, relaxing, taking a quiet break",
+   "bounds": [
+    802,
+    2140,
+    183,
+    44
+   ]
+  },
+  {
+   "id": 74,
+   "role": "link",
+   "label": "New",
+   "bounds": [
+    1037,
+    1803,
+    219,
+    329
+   ]
+  },
+  {
+   "id": 75,
+   "role": "link",
+   "label": "Dust on the Bow | Study Lofi Beats",
+   "bounds": [
+    1037,
+    2140,
+    183,
+    44
+   ]
+  },
+  {
+   "id": 77,
+   "role": "link",
+   "label": "Turn concepts into client-ready creations, fast.",
+   "bounds": [
+    612,
+    2276,
+    369,
+    21
+   ]
+  },
+  {
+   "id": 78,
+   "role": "link",
+   "label": "Turn concepts into client-ready creations, fast.",
+   "bounds": [
+    612,
+    2276,
+    369,
+    21
+   ]
+  },
+  {
+   "id": 79,
+   "role": "link",
+   "label": "Generate your first take in Firefly, then perfect it in Photoshop.",
+   "bounds": [
+    612,
+    2306,
+    327,
+    14
+   ]
+  },
+  {
+   "id": 80,
+   "role": "link",
+   "label": "Generate your first take in Firefly, then perfect it in Photoshop.",
+   "bounds": [
+    612,
+    2306,
+    327,
+    14
+   ]
+  },
+  {
+   "id": 81,
+   "role": "link",
+   "label": "Watch",
+   "bounds": [
+    612,
+    2366,
+    155,
+    40
+   ]
+  },
+  {
+   "id": 82,
+   "role": "link",
+   "label": "Learn more",
+   "bounds": [
+    779,
+    2366,
+    155,
+    40
+   ]
+  },
+  {
+   "id": 83,
+   "role": "link",
+   "label": "4:27:534:27:53Now playing",
+   "bounds": [
+    96,
+    2573,
+    500,
+    281
+   ]
+  },
+  {
+   "id": 84,
+   "role": "link",
+   "label": "Upbeat Lofi Mix ⚡️ Beats to Boost Your Energy & Focus 4 hours, 27 minutes",
+   "bounds": [
+    612,
+    2573,
+    432,
+    26
+   ]
+  },
+  {
+   "id": 85,
+   "role": "link",
+   "label": "Lofi Shop 24h",
+   "bounds": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": 86,
+   "role": "link",
+   "label": "Go to channel Lofi Shop 24h",
+   "bounds": [
+    612,
+    2633,
+    32,
+    11
+   ]
+  },
+  {
+   "id": 87,
+   "role": "link",
+   "label": "Lofi Shop 24h",
+   "bounds": [
+    644,
+    2629,
+    73,
+    18
+   ]
+  },
+  {
+   "id": 88,
+   "role": "link",
+   "label": "Upbeat Lofi Mix ⚡️ Beats to Boost Your Energy & Focus Kickstart your day with th",
+   "bounds": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": 89,
+   "role": "link",
+   "label": "1:44:521:44:52Now playing",
+   "bounds": [
+    96,
+    2870,
+    500,
+    281
+   ]
+  },
+  {
+   "id": 90,
+   "role": "link",
+   "label": "Chill Lofi Mix [chill lo-fi hip hop beats] 1 hour, 44 minutes",
+   "bounds": [
+    612,
+    2870,
+    296,
+    26
+   ]
+  }
+ ]
+}

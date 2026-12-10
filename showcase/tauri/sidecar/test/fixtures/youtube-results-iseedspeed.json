@@ -1,0 +1,297 @@
+{
+ "note": "A live YouTube results page for \"IShowSpeed latest video\", read as Windows UIA reports it: link names cut at 80 characters, geometry in [x,y,w,h], no addresses.",
+ "captured": "2026-12-10",
+ "expected": {
+  "id": 10,
+  "label": "irl stream in China 🇨🇳 Hangzhou (English Subtitles) 5 hours, 12 minutes",
+  "href": "https://www.youtube.com/watch?v=DsT5ukdmwcs"
+ },
+ "controls": [
+  {
+   "id": 3,
+   "role": "link",
+   "label": "Sign in",
+   "bounds": [
+    1159,
+    8,
+    105,
+    40
+   ]
+  },
+  {
+   "id": 5,
+   "role": "link",
+   "label": "Home",
+   "bounds": [
+    4,
+    60,
+    64,
+    76
+   ]
+  },
+  {
+   "id": 6,
+   "role": "link",
+   "label": "Shorts",
+   "bounds": [
+    4,
+    136,
+    64,
+    76
+   ]
+  },
+  {
+   "id": 7,
+   "role": "link",
+   "label": "Subscriptions",
+   "bounds": [
+    4,
+    212,
+    64,
+    76
+   ]
+  },
+  {
+   "id": 8,
+   "role": "link",
+   "label": "You",
+   "bounds": [
+    4,
+    288,
+    64,
+    76
+   ]
+  },
+  {
+   "id": 9,
+   "role": "link",
+   "label": "5:12:07 Now playing",
+   "bounds": [
+    96,
+    112,
+    500,
+    281
+   ]
+  },
+  {
+   "id": 10,
+   "role": "link",
+   "label": "irl stream in China 🇨🇳 Hangzhou (English Subtitles) 5 hours, 12 minutes",
+   "bounds": [
+    612,
+    112,
+    401,
+    26
+   ]
+  },
+  {
+   "id": 11,
+   "role": "link",
+   "label": "IShowSpeed",
+   "bounds": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": 12,
+   "role": "link",
+   "label": "Go to channel IShowSpeed",
+   "bounds": [
+    612,
+    168,
+    32,
+    26
+   ]
+  },
+  {
+   "id": 13,
+   "role": "link",
+   "label": "IShowSpeed",
+   "bounds": [
+    644,
+    172,
+    66,
+    18
+   ]
+  },
+  {
+   "id": 14,
+   "role": "link",
+   "label": "BALUN: https://balun.com/ tts donations here/ https://streamlabs.com/ishowspeed ",
+   "bounds": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": 16,
+   "role": "link",
+   "label": "IShowSpeed @IShowSpeed•63.7M subscribers Thank God.",
+   "bounds": [
+    612,
+    409,
+    549,
+    136
+   ]
+  },
+  {
+   "id": 17,
+   "role": "link",
+   "label": "Subscribe",
+   "bounds": [
+    1161,
+    449,
+    95,
+    40
+   ]
+  },
+  {
+   "id": 18,
+   "role": "link",
+   "label": "5:39:54 Now playing",
+   "bounds": [
+    96,
+    561,
+    500,
+    281
+   ]
+  },
+  {
+   "id": 19,
+   "role": "link",
+   "label": "irl stream in China 🇨🇳 Shanghai 5 hours, 39 minutes",
+   "bounds": [
+    612,
+    561,
+    244,
+    26
+   ]
+  },
+  {
+   "id": 20,
+   "role": "link",
+   "label": "IShowSpeed",
+   "bounds": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": 21,
+   "role": "link",
+   "label": "Go to channel IShowSpeed",
+   "bounds": [
+    612,
+    617,
+    32,
+    26
+   ]
+  },
+  {
+   "id": 22,
+   "role": "link",
+   "label": "IShowSpeed",
+   "bounds": [
+    644,
+    621,
+    66,
+    18
+   ]
+  },
+  {
+   "id": 23,
+   "role": "link",
+   "label": "BALUN: https://balun.com/ tts donations here/ https://streamlabs.com/ishowspeed ",
+   "bounds": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": 24,
+   "role": "link",
+   "label": "1:40:39 Now playing",
+   "bounds": [
+    96,
+    857,
+    500,
+    281
+   ]
+  },
+  {
+   "id": 25,
+   "role": "link",
+   "label": "iShowSpeed Returns To SHANGHAI! 1 hour, 40 minutes",
+   "bounds": [
+    612,
+    857,
+    289,
+    26
+   ]
+  },
+  {
+   "id": 26,
+   "role": "link",
+   "label": "Live Speedy",
+   "bounds": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": 27,
+   "role": "link",
+   "label": "Go to channel Live Speedy",
+   "bounds": [
+    612,
+    913,
+    32,
+    26
+   ]
+  },
+  {
+   "id": 28,
+   "role": "link",
+   "label": "Live Speedy",
+   "bounds": [
+    644,
+    917,
+    64,
+    18
+   ]
+  },
+  {
+   "id": 29,
+   "role": "link",
+   "label": "iShowSpeed Returns To SHANGHAI! JOIN!",
+   "bounds": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": 30,
+   "role": "link",
+   "label": "AI can make mistakes, so double-check it.",
+   "bounds": [
+    0,
+    0,
+    0,
+    0
+   ]
+  }
+ ]
+}

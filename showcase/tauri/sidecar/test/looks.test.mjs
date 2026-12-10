@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_VOICE } from '../fish.mjs';
+import { JARVIS_STYLE } from '../persona.mjs';
 
 // Every look the app offers has a drawing and its voice; the setup guide offers the same looks.
 const src = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
@@ -22,7 +23,8 @@ assert.equal(voices.glayos, 'ee885900b0874d12b1c3439d1e56cc95');
 for (const [, id, label] of looks) assert.ok(guide.includes(`['${id}', '${label}']`), `the setup guide offers ${label}`);
 // Each look greets you in its voice when picked, with the words Settings and the setup guide show.
 {
-  const obj = (text, name) => new Function(`return ${text.match(new RegExp(`const ${name} = (\\{[^}]*\\})`))[1]}`)();
+  // The style table names the persona text rather than repeating it, so the eval gets that one identifier.
+  const obj = (text, name, extra = {}) => new Function(...Object.keys(extra), `return ${text.match(new RegExp(`const ${name} = (\\{[^}]*\\})`))[1]}`)(...Object.values(extra));
   const said = obj(side, 'LOOK_GREETINGS');
   assert.deepEqual(Object.keys(said), looks.map((m) => m[1]), 'a greeting for every look');
   assert.deepEqual(obj(src('../../../panel/panel.js'), 'QUIPS'), said, 'Settings shows the spoken greeting');
@@ -31,7 +33,7 @@ for (const [, id, label] of looks) assert.ok(guide.includes(`['${id}', '${label}
   assert.match(set, /if \(changed && VOICE_ON\(\) && !busy\)/, 'only for a new look, with voice on, and not over a reply');
   assert.match(set, /v\.say\(LOOK_GREETINGS\[l\]\)/);
   // Each talks its own way, in the full prompt and in Lite mode, and the prompt names every look.
-  assert.deepEqual(Object.keys(obj(side, 'LOOK_STYLE')), looks.map((m) => m[1]), 'a talking style for every look');
+  assert.deepEqual(Object.keys(obj(side, 'LOOK_STYLE', { JARVIS_STYLE })), looks.map((m) => m[1]), 'a talking style for every look');
   assert.match(side, /Personality: \$\{LOOK_STYLE\[config\.look\] \?\? LOOK_STYLE\.jarvis\}/);
   assert.match(side, /style: LOOK_STYLE\[config\.look\]/);
   assert.match(side, /your name and your voice: \$\{LOOKS\.slice\(0, -1\)/);

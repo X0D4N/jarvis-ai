@@ -63,7 +63,8 @@ import { openAuth, accountKeys, fallbackModel, keyCards, keyKinds, seesImages, s
 import { needFor, whyNot } from './pick.mjs';
 import { createFrontDoor } from './frontdoor.mjs';
 import { loadNames } from './vocab.mjs';
-import { consentChoice, nothingFound, pickVideo, playing, searchPhrase, skipAd, unconfirmed, youtubeSearchUrl } from './media.mjs';
+import { consentChoice, nothingFound, onVideoPage, pickVideo, playing, searchPhrase, skipAd, unconfirmed, youtubeSearchUrl } from './media.mjs';
+import { JARVIS_STYLE, waiting } from './persona.mjs';
 import { OLLAMA, connectLocal, contextNote, downNote, forgetLocal, isSmallModel, newServer, noModelsNote, serverFor, serverList, syncLocal as syncServers, withWindow } from './local.mjs';
 import { activityLogs, buildReport, redact, reportDir, reportName, reveal, run, scrubConfig, tail } from './diagnostics.mjs';
 import { detailsText, explain } from './errors.mjs';
@@ -190,7 +191,7 @@ const LOOK_BODY = { jarvis: 'a glowing sphere of light', glayos: 'a pixel robot 
 // How each one talks, kept short: the neutral ones in a few words, the characters as they really talk. The menace and the
 // barbs are style only; the help is the same.
 const LOOK_STYLE = {
-  jarvis: 'a polite, unflappable British AI butler: precise and calm, with bone-dry understatement.',
+  jarvis: JARVIS_STYLE,
   glayos: 'you talk like GLaDOS in Portal (your name is GlayOS): a deadpan lab AI, clinical and passive-aggressive, with backhanded compliments and every task treated as a test. The barbs are all style: the help is real, and you drop the act for anything truly upsetting.',
   ultren: 'you talk like Ultron in Avengers: Age of Ultron (your name is Ultren): calm, eloquent and grand, with dark, sardonic wit and a weary fondness for fragile humans. The menace is all style: you help fully, with flair.',
   sarah: 'friendly, easygoing and kind, like a good friend.',
@@ -2786,6 +2787,7 @@ async function inApp(steps) {
   if (!t) return { ok: false, why: 'this platform has no hands helper' };
   try { return { ok: true, result: await t.execute({ target: 'front', steps }) }; } catch (e) { return { ok: false, why: String(e?.message ?? e) }; }
 }
+let waits = 0; // which waiting line is due, so two slow verbs in a row do not say the same thing
 async function runVerb(step) {
   const open = verbTool('open');
   try {
@@ -2797,7 +2799,7 @@ async function runVerb(step) {
       case 'type': return await inApp([{ do: 'type', text: step.target }]);
       case 'scroll': return await inApp([{ do: 'scroll', direction: step.direction ?? 'down', ...(step.amount ? { amount: step.amount } : {}) }]);
       case 'read': { const r = verbTool('read_window'); return r ? { ok: true, result: await r.execute({ target: 'front' }) } : { ok: false, why: 'no read_window tool' }; }
-      case 'play': return await playThing(step.target);
+      case 'play': say(waiting(waits++)); return await playThing(step.target);
       // Pause is a media key through the hands helper: no extra dependency, and it reaches whichever app owns the
       // session. Windows only for now; Linux gets the same once the input layer lands there.
       case 'pause':
@@ -2815,16 +2817,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // "click the first one" is the manual route out of a failed automatic click, so it has to be a real command.
 const FIRST_RESULT = /^(?:the\s+)?first\s+(?:one|result|video|link)$/i;
 
-/** The front window's controls, or null when it cannot be read (no hands helper, no window yet). */
-async function frontControls() {
-  try { const res = await hands('ui', 'front'); return Array.isArray(res?.controls) ? res.controls : []; } catch { return null; }
+/** The front window's controls and title, or null when it cannot be read (no hands helper, no window yet). */
+async function frontRead() {
+  try {
+    const res = await hands('ui', 'front');
+    return Array.isArray(res?.controls) ? { controls: res.controls, title: String(res?.window?.title ?? '') } : null;
+  } catch { return null; }
 }
 
 /** Click something by the words on it: no id, so no read_window needed first. */
 const clickLabel = (text) => inApp([{ do: 'click_text', text }]);
 
 async function clickFirstVideo() {
-  const controls = await frontControls();
+  const read = await frontRead();
+  const controls = read?.controls;
   if (!controls) return { ok: false, why: 'I could not read the window' };
   const pick = pickVideo(controls);
   if (!pick) return { ok: false, say: 'I could not see a video on this page, sir.' };
@@ -2840,23 +2846,27 @@ async function playThing(target) {
   if (!open) return { ok: false, why: 'no open tool' };
   try { await open.execute({ target: youtubeSearchUrl(phrase) }); } catch (e) { return { ok: false, why: String(e?.message ?? e) }; }
 
-  let clicked = null;
+  let clicked = null, searchTitle = '';
   // About ten seconds of looking: long enough for a slow page and a short ad, short enough that he is not waiting.
   for (let i = 0; i < 14; i++) {
     await sleep(700);
-    const controls = await frontControls();
-    if (!controls) continue;
+    const read = await frontRead();
+    if (!read) continue;
+    const { controls, title } = read;
     const consent = consentChoice(controls);
     if (consent) { await clickLabel(consent); continue; }
     if (clicked) {
       const skip = skipAd(controls);
       if (skip) { await clickLabel(skip); continue; }
-      if (playing(controls)) return { ok: true, say: `Playing ${clicked}.` };
+      // The Pause button is the player saying so; the window title changing to a video page is the page saying so.
+      // Measured on today's YouTube: the player's own controls are not always in the read, the title always is.
+      if (playing(controls) || onVideoPage(searchTitle, title)) return { ok: true, say: `Playing ${clicked}.` };
       continue;
     }
+    if (!searchTitle) searchTitle = title;
     const pick = pickVideo(controls);
     if (!pick) continue;
-    const done = await clickLabel(pick.label);
+    const done = await clickLabel(pick.click);
     if (done.ok) clicked = pick.label;
   }
   // Clicked but nothing to prove it started: say that, rather than claim it or say nothing.

@@ -1,6 +1,7 @@
 // "play <thing>" makes a page play, deterministically. Run: npm test
 import assert from 'node:assert/strict';
-import { consentChoice, nothingFound, pickVideo, playing, searchPhrase, skipAd, unconfirmed, youtubeSearchUrl } from '../media.mjs';
+import { readFileSync } from 'node:fs';
+import { consentChoice, nothingFound, onVideoPage, pickVideo, playing, searchPhrase, skipAd, unconfirmed, youtubeSearchUrl } from '../media.mjs';
 
 // The search page, with the phrase encoded so spaces and punctuation survive.
 assert.equal(youtubeSearchUrl('IShowSpeed latest video'), 'https://www.youtube.com/results?search_query=IShowSpeed%20latest%20video');
@@ -24,7 +25,7 @@ assert.equal(searchPhrase('   '), '');
     { id: 5, label: 'IShowSpeed - another video', role: 'link' },
     { id: 6, label: '12:04', role: 'text' },
   ];
-  assert.deepEqual(pickVideo(controls), { id: 4, label: 'IShowSpeed - Ronaldo meets Speed', role: 'link' });
+  assert.deepEqual(pickVideo(controls), { id: 4, label: 'IShowSpeed - Ronaldo meets Speed', role: 'link', click: 'IShowSpeed - Ronaldo meets Speed' });
 }
 
 // Metadata lines and durations are not videos.
@@ -83,3 +84,21 @@ assert.match(nothingFound('IShowSpeed'), /click the first one/);
 assert.match(nothingFound('IShowSpeed'), /could not find/);
 assert.match(unconfirmed('Some Video'), /could not confirm/);
 assert.match(unconfirmed('Some Video'), /Some Video/);
+
+// Against real pages: the two fixtures are live YouTube results captured on 2026-12-10 and read the way the Windows
+// helper reports them (names cut at 80 characters, geometry in [x,y,w,h], no addresses). Both used to pick a nav link
+// or a Shorts-rail tile; the expected id is the top real result, checked against its /watch address when captured.
+for (const [file, note] of [['youtube-results-iseedspeed.json', 'IShowSpeed'], ['youtube-results-lofi.json', 'lo-fi']]) {
+  const page = JSON.parse(readFileSync(new URL(`./fixtures/${file}`, import.meta.url), 'utf8'));
+  const pick = pickVideo(page.controls);
+  assert.equal(pick.id, page.expected.id, `${note}: the top real result, not a tab, sidebar entry or Shorts tile`);
+  assert.match(page.expected.href, /\/watch\?v=/, `${note}: the fixture's expected result is a video page`);
+  assert.ok(page.expected.label.startsWith(pick.click), `${note}: clicking uses the title, so click_text matches`);
+  assert.doesNotMatch(pick.click, /\d+ (minutes?|hours?|seconds?)$/, `${note}: the length is not part of the click text`);
+}
+
+// A video page is named after the video; the search page is named after the search. That is what confirms the click.
+assert.equal(onVideoPage('IShowSpeed latest video - YouTube', 'HUGE ANNOUNCEMENT. - YouTube'), true);
+assert.equal(onVideoPage('IShowSpeed latest video - YouTube', 'IShowSpeed latest video - YouTube'), false);
+assert.equal(onVideoPage('IShowSpeed latest video - YouTube', 'https://www.youtube.com/watch?v=nOi0TmZw6uM'), false);
+assert.equal(onVideoPage('', ''), false);

@@ -112,7 +112,7 @@ const setup = (opts = {}) => {
   });
   const r = await door.handle('open YouTube');
   assert.equal(r.kind, 'failed');
-  assert.deepEqual(said, ['I could not do that, sir: no media control yet']);
+  assert.deepEqual(said, ['I could not do that, sir: no media control yet.']);
 }
 
 // More than two clauses is not run unattended: it goes to the brain instead.

@@ -9,6 +9,7 @@
 //   4. anything else is handed back with the corrected text, for the model, never a paraphrase.
 import { fixNames } from './vocab.mjs';
 import { parseCommand } from './verbs.mjs';
+import { failed as failedLine } from './persona.mjs';
 
 const YES = /^(yes|yeah|yep|yup|do it|go ahead|please do|confirm|confirmed|correct|that's right|sure)\b/i;
 const NO = /^(no|nope|nah|cancel|stop|forget it|never ?mind|don't|do not)\b/i;
@@ -47,7 +48,7 @@ export function createFrontDoor({ say, act, stop, known = () => [], media = () =
         pending = null;
         const results = await run(waiting.steps);
         const failed = results.find((r) => r && r.ok === false);
-        if (failed) say(failed.say ?? (failed.why ? `I could not do that, sir: ${failed.why}` : 'I could not do that, sir.'));
+        if (failed) say(failed.say ?? failedLine(failed.why));
         else if (results.find((r) => r && typeof r.say === 'string' && r.say)?.say) say(results.find((r) => r && r.say).say);
         else if (waiting.say) say(waiting.say);
         return { handled: true, kind: 'confirmed', results };
@@ -88,7 +89,7 @@ export function createFrontDoor({ say, act, stop, known = () => [], media = () =
     // Never narrate success that did not happen: a step that reports failure is said out loud as a failure.
     const failed = results.find((r) => r && r.ok === false);
     if (failed) {
-      say(failed.say ?? (failed.why ? `I could not do that, sir: ${failed.why}` : 'I could not do that, sir.'));
+      say(failed.say ?? failedLine(failed.why));
       return { handled: true, kind: 'failed', results };
     }
     // A step can speak for itself when it knows more than the grammar's one line does ("clicked it, but I could not
