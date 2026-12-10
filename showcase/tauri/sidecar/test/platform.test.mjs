@@ -1,7 +1,7 @@
 // What the model is told about each system, and which features each one gets. Run: npm test
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { canCircle, canSnap, hasHands, hasHotkeys, hasVoice, hasWakeWord, linuxSession, micTrouble, needsVoiceModel, platformLine, highlightChord, samePair, seesPointer, writeChord, writeChords } from '../platform.mjs';
+import { canCircle, canSnap, hasHands, hasHotkeys, hasVoice, hasWakeWord, linuxSession, mediaCommands, micTrouble, needsVoiceModel, platformLine, highlightChord, samePair, seesPointer, writeChord, writeChords } from '../platform.mjs';
 
 const win = platformLine('win32', { arch: 'x64', release: '10.0.22631' });
 assert.match(win, /^Platform: Windows 11 on x64\./);
@@ -133,4 +133,13 @@ assert.equal(writeChord('win32', TALK, 'off'), null);
   assert.deepEqual(talkChords('darwin')[0], ['control', 'option']);
   assert.equal(talkChords('darwin').length, 5);
   for (const p of ['win32', 'linux']) assert.ok(talkChords(p).every((c) => !c.includes('command')), `${p}: no Win/Super key`);
+}
+
+// Media on Linux: MPRIS first, because it works on Wayland and X11 with no root and reaches Chrome and Spotify; the
+// xdotool media key only on an X11 session, where it exists. Pause pauses: it must not start music that is stopped.
+{
+  assert.deepEqual(mediaCommands('pause', 'wayland'), [['playerctl', ['pause']]], 'Wayland: MPRIS only, no root needed');
+  assert.deepEqual(mediaCommands('pause', 'x11'), [['playerctl', ['pause']], ['xdotool', ['key', 'XF86AudioPause']]], 'X11: then the media key');
+  assert.deepEqual(mediaCommands('play', 'wayland'), [['playerctl', ['play']]], 'play is play, not a toggle');
+  assert.equal(mediaCommands('pause')[0][0], 'playerctl', 'a session it was not told about is treated as Wayland');
 }

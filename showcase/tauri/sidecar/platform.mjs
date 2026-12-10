@@ -27,6 +27,17 @@ export function linuxSession(env = process.env) {
   return String(env.XDG_SESSION_TYPE ?? '').toLowerCase() === 'wayland' || env.WAYLAND_DISPLAY ? 'wayland' : 'x11';
 }
 
+/** Media control on Linux, as command lines to try in order. MPRIS through playerctl works on Wayland and X11 with
+ *  no root and reaches whatever registers a player (Chrome, Spotify, VLC); xdotool's media key is the X11 fallback for
+ *  a machine without playerctl. Pure, so the order is tested without a desktop. */
+export function mediaCommands(verb, session = 'wayland') {
+  const playing = verb === 'play';
+  return [
+    ['playerctl', [playing ? 'play' : 'pause']],
+    ...(session === 'x11' ? [['xdotool', ['key', playing ? 'XF86AudioPlay' : 'XF86AudioPause']]] : []),
+  ];
+}
+
 /** Whether the app can see the pointer and clicks over other apps: draw beats that wait for a click or hover,
  *  the Cursor size and following the cursor all need it. Everywhere but a Wayland session. */
 export const seesPointer = (platform, session) => platform !== 'linux' || session === 'x11';

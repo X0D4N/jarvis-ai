@@ -58,7 +58,7 @@ import { GEMINI_CHOICES, GEMINI_DEFAULT_VOICE, GEMINI_LOOK_VOICES, GEMINI_MODEL,
 import { createSecrets, retryLoad, runInput } from './secrets.mjs';
 import { showTrayIcon } from './wintray.mjs';
 import { createActivity } from './activity.mjs';
-import { canCircle, canSnap, cleanMics, highlightChord, talkChords, hasHands, hasHotkeys, hasVoice, hasWakeWord, linuxSession, micTrouble, needsVoiceModel, platformLine, samePair, seesPointer, writeChord, writeChords } from './platform.mjs';
+import { canCircle, canSnap, cleanMics, highlightChord, mediaCommands, talkChords, hasHands, hasHotkeys, hasVoice, hasWakeWord, linuxSession, micTrouble, needsVoiceModel, platformLine, samePair, seesPointer, writeChord, writeChords } from './platform.mjs';
 import { openAuth, accountKeys, fallbackModel, keyCards, keyKinds, seesImages, signInCards } from './providers.mjs';
 import { needFor, whyNot } from './pick.mjs';
 import { createFrontDoor } from './frontdoor.mjs';
@@ -2843,12 +2843,21 @@ async function runVerb(step) {
       // helper reads from the front window, so a failure on his machine comes back as one file instead of a guess.
       case 'diagnose': saveDiagnostics({ spoken: true }); return { ok: true, result: 'diagnostics started' };
       case 'play': say(waiting(waits++)); return await playThing(step.target);
-      // Pause is a media key through the hands helper: no extra dependency, and it reaches whichever app owns the
-      // session. Windows only for now; Linux gets the same once the input layer lands there.
+      // Pause is a media key through the hands helper on Windows: no extra dependency, and it reaches whichever app
+      // owns the session. Linux has no hands helper, so it goes through MPRIS (playerctl) instead.
       case 'pause':
-        return process.platform === 'win32'
-          ? await inApp([{ do: 'key', key: 'playpause' }])
-          : { ok: false, why: `no way to ${step.verb} on this platform yet` };
+        // Windows: the media key through the hands helper. Untouched by the Linux path below.
+        if (process.platform === 'win32') return await inApp([{ do: 'key', key: 'playpause' }]);
+        // Linux: MPRIS first (Wayland and X11, no root, reaches Chrome and Spotify alike), then xdotool's media key on
+        // an X11 session. playerctl is a small package; without it, say so instead of pretending it paused.
+        if (process.platform === 'linux') {
+          for (const [cmd, args] of mediaCommands(step.verb, SESSION || linuxSession())) {
+            const out = await run(cmd, args, 4000);
+            if (!out.startsWith("(couldn't run")) return { ok: true, result: out || `${cmd} ${args.join(' ')}` };
+          }
+          return { ok: false, why: 'I have no way to reach the music here: playerctl is not installed, so install it and I can pause and play.' };
+        }
+        return { ok: false, why: `no way to ${step.verb} on this platform yet` };
       default: return { ok: false, why: `no way to ${step.verb} yet` };
     }
   } catch (e) { return { ok: false, why: String(e?.message ?? e) }; }
