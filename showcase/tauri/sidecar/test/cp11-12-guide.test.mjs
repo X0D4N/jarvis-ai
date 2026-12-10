@@ -52,6 +52,7 @@ function openGuide({ pick = null, brainAuto = true } = {}) {
     sent, calls, logs, finishes, $, doc: w.document,
     reply: (msg) => page.__onboard(msg),
     click: (id) => $(id).dispatchEvent(new page.Event('click')),
+    fire: (id, type) => $(id).dispatchEvent(new page.Event(type)),
     submit: (id) => $(id).dispatchEvent(new page.Event('submit', { cancelable: true })),
     visible: () => [...w.document.querySelectorAll('section.step')].filter((s) => !s.hidden).map((s) => s.id),
     steps: () => sent.filter((m) => m.type === 'ob_step').map((m) => m.step),
@@ -255,6 +256,42 @@ const FAKE_KEY = 'sk-cp12-GUIDE-0123456789abcdef';
   assert.equal(h.$('next').disabled, false);
 }
 console.log('cp11-12-guide: CP-11 onboarding flow and CP-12 pasted keys ok');
+
+// The voice step shows which microphone will be used, lets him change it, and proves it hears him. A laptop with an
+// internal mic and a headset is the normal case, and a wrong pick looks exactly like "it doesn't work".
+{
+  const g = openGuide();
+  await tick();
+  const mics = [{ id: 'mic-a', name: 'Internal Microphone' }, { id: 'mic-b', name: 'Headset' }];
+  g.reply(state({ step: 4, replies: 'voice', fishKey: true, wakeOk: true, mics, micAuto: 'Internal Microphone' })); // the app sends the name
+  await tick();
+  assert.equal(g.$('mic-row').hidden, false, 'CP-12: the microphone is on the voice step, in the same view as the switches');
+  assert.equal(g.$('mic').options.length, 3, 'CP-12: automatic plus the two the voice helper listed');
+  assert.match(g.$('mic').options[0].textContent, /Automatic \(Internal Microphone\)/, 'CP-12: automatic says which one that is now');
+  g.$('mic').value = 'mic-b';
+  g.fire('mic', 'change');
+  assert.deepEqual(g.sent.at(-1), { type: 'ob_mic', id: 'mic-b' }, 'CP-12: picking one tells the app');
+  g.click('mic-test');
+  assert.deepEqual(g.sent.at(-1), { type: 'ob_mictest' }, 'CP-12: the test button asks for one listen');
+  assert.match(g.$('mic-line').textContent, /Listening/, 'CP-12: and says it is listening');
+  g.reply({ kind: 'mic_test', ok: true, heard: 'hello' });
+  assert.match(g.$('mic-line').textContent, /I heard you/, 'CP-12: heard is said plainly, with what it heard');
+  g.reply({ kind: 'mic_test', ok: false, why: 'nothing_heard' });
+  assert.match(g.$('mic-line').textContent, /did not hear anything/, 'CP-12: not heard says what to do about it');
+  assert.equal(g.$('next').disabled, false, 'CP-12: and nothing about the mic stops him carrying on');
+}
+{
+  // No microphone at all: said plainly, no test to press, and the step still lets him through.
+  const g = openGuide();
+  await tick();
+  g.reply(state({ step: 4, replies: 'voice', fishKey: true, wakeOk: true, mics: [], micAuto: '' }));
+  await tick();
+  assert.equal(g.$('mic-row').hidden, false, 'CP-12: the row is still there');
+  assert.match(g.$('mic-line').textContent, /No microphone found/, 'CP-12: it says so instead of guessing');
+  assert.match(g.$('mic-line').textContent, /Listening page/, 'CP-12: and points at where to fix it later');
+  assert.equal(g.$('mic-test').hidden, true, 'CP-12: nothing to press');
+  assert.equal(g.$('next').disabled, false, 'CP-12: he is not stuck on it');
+}
 
 // Setup ends hands-free, so the first line Jarvis says after it names the wake word it just turned on, using his own
 // word rather than a guessed one, and claims nothing when he turned it off.

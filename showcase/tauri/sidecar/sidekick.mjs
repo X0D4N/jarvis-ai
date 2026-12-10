@@ -2435,6 +2435,18 @@ const PRIVACY = { microphone: 'Privacy_Microphone', speech: 'Privacy_SpeechRecog
 // The mics the voice helper last listed (asked whenever the panel opens), and the pick sent to it ('' is automatic).
 let mics = { list: [], auto: '' };
 const micPick = () => send({ type: 'voice_mic', id: config.mic ?? '' });
+// Setup's "say something": opens the mic once, and answers heard or not heard. Never blocks the guide: a silence, an
+// error or the helper being away all end in a plain answer and he can carry on.
+let micTest = null;
+function endMicTest() { if (micTest) clearTimeout(micTest.timer); micTest = null; }
+function startMicTest() {
+  endMicTest();
+  if (!VOICE_OK) return ob({ kind: 'mic_test', ok: false, why: 'no_voice' });
+  if (!voiceReady()) return ob({ kind: 'mic_test', ok: false, why: 'no_model' });
+  micTest = { timer: setTimeout(() => { endMicTest(); ob({ kind: 'mic_test', ok: false, why: 'nothing_heard' }); }, 9000) };
+  send({ type: 'listen', wait: 8 });
+  ob({ kind: 'mic_test', ok: null, why: 'listening' });
+}
 function onVoice(m) {
   if (m.type === 'voice_state') { voiceBusy = m.state === 'listening' || m.state === 'processing'; stir(); }
   if (m.type === 'voice_state' && m.state === 'listening') { interruptQuietly('listening'); speech.stop(); warmUp(); if (VOICE_ON()) speech.prewarm(); } // talking over it stops it
@@ -2442,11 +2454,13 @@ function onVoice(m) {
   else if (m.type === 'voice' && m.text?.trim()) {
     // Key release to the words arriving (mic tail and the recogniser finishing), to see what that step costs.
     if (typeof m.ms === 'number') logLine('voice_final', { ms: m.ms, via: String(m.via ?? ''), chars: m.text.trim().length });
+    // Setup's mic test: the words prove the microphone works and are then dropped. Nothing is acted on.
+    if (micTest) { const heard = m.text.trim().slice(0, 60); endMicTest(); ob({ kind: 'mic_test', ok: true, heard }); return; }
     onSpoken(m.text.trim(), m.area);
   }
   else if (m.type === 'voice_state' && m.state === 'idle' && snap?.waitingVoice) snap.waitingVoice = false;
   else if (m.type === 'voice_ready') { micPick(); liveCall.hangUp('helper'); voiceConfig(); } // a restarted helper has no call mic and none of the settings (the live mode among them)
-  else if (m.type === 'voice_mics') { mics = cleanMics(m); panel(); }
+  else if (m.type === 'voice_mics') { mics = cleanMics(m); panel(); if (onboarding) obState(); }
   else if (m.type === 'voice_lang') { langInfo = { id: String(m.id ?? ''), engine: String(m.engine ?? ''), online: !!m.online }; logLine('speech_lang', langInfo); panel(); }
   else if (m.type === 'voice_error') {
     if (m.code === 'live_mic') {
@@ -3018,6 +3032,9 @@ function obState() {
     autoListen: !!config.autoListen,
     lite: !!config.lite,
     wakeWord: WAKE_OK && !!config.wakeWord, wakeOk: WAKE_OK, wakeName: wakeName(config), // so the guide says his word, not a guessed one
+    // What the voice helper says the microphones are, the pick ('' is automatic) and the one automatic uses now, so
+    // setup can show the name instead of guessing which one Windows chose.
+    mics: mics.list, mic: config.mic ?? '', micAuto: mics.list.find((x) => x.id === mics.auto)?.name ?? '',
     voiceModel: NEEDS_MODEL ? { status: voiceModel.status, done: voiceModel.done, total: voiceModel.total, error: voiceModel.error, size: sizeLabel() } : null,
     filesAsked: config.filesAsked,
     look: config.look ?? DEFAULT_LOOK,
@@ -3070,7 +3087,7 @@ async function filesStatus(request) {
 
 let keysBefore = null;
 async function onGuide(m) {
-  if (m.type === 'ob_hello') { onboarding = true; await refreshAuth(); await voiceKeysLoaded; obState(); }
+  if (m.type === 'ob_hello') { onboarding = true; await refreshAuth(); await voiceKeysLoaded; obState(); if (VOICE_OK) send({ type: 'voice_mics' }); }
   else if (m.type === 'ob_closed') { onboarding = false; endIntro(); stopShowcase(); if (tourPending) setTimeout(playTour, 800); }
   else if (m.type === 'ob_showcase') playShowcase();
   else if (m.type === 'ob_showcase_warm') warmShowcase();
@@ -3101,6 +3118,12 @@ async function onGuide(m) {
   else if (m.type === 'set_login') setLogin(!!m.on);
   else if (m.type === 'ob_brain') obBrain(m);
   else if (m.type === 'ob_lite') { config.lite = !!m.on; saveConfig(); agentStale = true; menu(); obState(); }
+  else if (m.type === 'ob_mic') {
+    // Only a mic the helper actually listed, or automatic (''): a stale id would silence him.
+    const id = typeof m.id === 'string' && mics.list.some((x) => x.id === m.id) ? m.id : '';
+    config.mic = id; saveConfig(); micPick(); obState();
+  }
+  else if (m.type === 'ob_mictest') startMicTest();
   else if (m.type === 'ob_autolisten') { config.autoListen = !!m.on; saveConfig(); menu(); obState(); }
   else if (m.type === 'ob_wake' && WAKE_OK) { config.wakeWord = !!m.on; saveConfig(); agentStale = true; voiceConfig(); menu(); obState(); }
   else if (m.type === 'ob_voice_model') getVoiceModel();

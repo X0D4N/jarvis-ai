@@ -516,6 +516,8 @@
   // is shown, never before: nothing listens until he has reached this step and can see the switch. Turning it off is one
   // click, and it stays off.
   let wakeChosen = false;
+  $('mic').addEventListener('change', () => { micSay = ''; send({ type: 'ob_mic', id: $('mic').value }); });
+  $('mic-test').addEventListener('click', () => { micSay = 'Listening. Say something.'; mic.render(); send({ type: 'ob_mictest' }); });
   for (const [id, type, line] of [['autolisten-switch', 'ob_autolisten', "I'll listen right after."], ['wake-switch', 'ob_wake', 'Just say hey.'], ['lite-switch', 'ob_lite', 'Light and quick.']]) {
     $(id).addEventListener('click', () => { const on = $(id).getAttribute('aria-checked') !== 'true'; $(id).setAttribute('aria-checked', String(on)); send({ type, on }); if (type === 'ob_wake') wakeChosen = true; if (on) quip(line); });
   }
@@ -627,6 +629,9 @@
       $('fish-save').textContent = replies.saving ? 'Checking…' : 'Save';
       // Talking hands-free (needs voice): open the mic for an answer, and wake on "Hey Jarvis" where there's a wake word.
       $('talk-rows').hidden = !state?.voice;
+      // Which microphone: a laptop with an internal mic and a headset plugged in is the normal case, and a wrong pick
+      // looks exactly like "it doesn't work". Shown by name, changeable, and provable in one click. Never blocks.
+      mic.render();
       $('wake-row').hidden = !(state?.wakeOk ?? isMac());
       $('autolisten-switch').setAttribute('aria-checked', String(!!state?.autoListen));
       $('wake-switch').setAttribute('aria-checked', String(!!state?.wakeWord));
@@ -1338,6 +1343,26 @@
     },
   };
 
+  // The microphone line on the voice step: the helper's list, the pick, and a test that says heard or not heard.
+  let micSay = '';
+  const mic = {
+    render() {
+      const list = state?.mics ?? [];
+      const auto = state?.micAuto ? `Automatic (${state.micAuto})` : 'Automatic';
+      $('mic-row').hidden = !state?.voice;
+      const key = JSON.stringify([list.map((m) => [m.id, m.name]), auto]);
+      if ($('mic').dataset.key !== key) {
+        $('mic').dataset.key = key;
+        $('mic').replaceChildren(el('option', { value: '', textContent: auto }), ...list.map((m) => el('option', { value: m.id, textContent: m.name })));
+        $('mic').value = state?.mic ?? '';
+      }
+      $('mic-test').hidden = !list.length;
+      $('mic-line').textContent = micSay || (!list.length
+        ? 'No microphone found. You can pick one later on the Listening page in the panel.'
+        : state?.mic ? 'The one you picked.' : 'Automatic: whatever the system uses now.');
+    },
+  };
+
   const ALL = [
     { name: 'welcome', enter: 'drop', next: 'Begin', onEnter: () => { look.render(); setTimeout(() => { if (at('welcome')) { act('wave'); quip('Ready when you are.'); } }, 650); } },
     // Windows: the voice download is optional, so it can be skipped.
@@ -1442,6 +1467,16 @@
         if (at('welcome')) look.render();
         if (first) go(MODE === 'chat' ? 0 : clamp(msg.step | 0, 0, STEPS.length - 1));
         else { if (at('perms')) perms.render(); if (at('ai')) ai.render(); if (at('voice')) replies.render(); if (at('keys')) keys.render(); }
+        break;
+      }
+      case 'mic_test': {
+        // Heard, not heard, or nothing to test yet: one plain line, and the step never waits on it.
+        micSay = msg.ok === true ? `I heard you: "${msg.heard}".`
+          : msg.ok === null ? 'Listening. Say something.'
+            : msg.why === 'no_voice' ? 'Voice is off, so there is nothing to test yet.'
+              : msg.why === 'no_model' ? 'My speech model is still downloading. Try again in a minute.'
+                : 'I did not hear anything. Check the microphone, or pick another one.';
+        mic.render();
         break;
       }
       case 'login': ai.onLogin(msg); break;

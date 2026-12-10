@@ -112,6 +112,11 @@
       </form>
       <p class="error" id="fish-error" role="alert" hidden></p>
       <ul class="rows" id="talk-rows" hidden>
+        <li class="px row" id="mic-row" hidden>
+          <div><h2>Microphone</h2><p id="mic-line">Automatic.</p></div>
+          <span class="px field"><select id="mic" aria-label="Microphone"></select></span>
+          <button class="px btn" type="button" id="mic-test">Test it</button>
+        </li>
         <li class="px row"><div><h2>Auto-listen</h2><p>Mic opens when I ask you something.</p></div><button class="px switch" type="button" role="switch" id="autolisten-switch" aria-label="Auto-listen"></button></li>
         <li class="px row" id="wake-row"><div><h2>Wake word</h2><p>Say “Hey Jarvis” to talk. Mic stays on.</p></div><button class="px switch" type="button" role="switch" id="wake-switch" aria-label="Wake word"></button></li>
       </ul>

@@ -211,6 +211,22 @@ try {
   };
   await wakeRound({ as: process.platform });
   await wakeRound({ platform: 'win32', as: 'as Windows' });
+
+  // The microphone the guide shows: the state carries the list and the pick, an id the helper never listed is refused,
+  // and a test on a machine with no voice answers rather than leaving the guide waiting on a button.
+  {
+    const s = start({ platform: 'win32' });
+    const st = await hello(s);
+    assert.deepEqual(st.mics, [], 'CP-12: no microphones until the voice helper lists them');
+    assert.equal(st.mic, '', 'CP-12: automatic until he picks one');
+    s.send({ type: 'ob_mic', id: 'not-a-real-mic' });
+    await saved((c) => c.mic === '', 'CP-12: an id the helper never listed is not kept as the mic');
+    const from = s.out.length;
+    s.send({ type: 'ob_mictest' });
+    const t = await s.next((m) => m.type === 'onboard' && m.msg?.kind === 'mic_test', 'CP-12: the mic test answers', from, 20000);
+    assert.notEqual(t.msg.ok, true, 'CP-12: with no voice helper it does not claim it heard him');
+    await s.stop();
+  }
 } finally {
   fs.rmSync(home, { recursive: true, force: true });
 }
