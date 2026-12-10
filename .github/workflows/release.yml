@@ -37,12 +37,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            bundles: app,dmg
-          - os: macos-latest
-            target: x86_64-apple-darwin
-            bundles: app,dmg
+          # No macOS legs: he has no Mac, and a macOS runner bills at ten times the rate. Add them back here if that
+          # ever changes; the signing and notarizing steps below are still in place for when it does.
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             bundles: nsis
