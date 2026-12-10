@@ -1075,7 +1075,10 @@ mod tests {
         assert_eq!(v.phase, Phase::HandsFree, "3 s without new words: still listening");
         v.read_len = RATE as usize * 7;
         v.tick();
-        assert_eq!(v.phase, Phase::Finishing, "5 s of sound without new words ends it, noise or not");
+        assert_eq!(v.phase, Phase::HandsFree, "7 s without new words: still under the 8 s cutoff");
+        v.read_len = RATE as usize * 9;
+        v.tick();
+        assert_eq!(v.phase, Phase::Finishing, "9 s of sound without new words ends it, noise or not");
         let _ = std::fs::remove_file(wav);
     }
 

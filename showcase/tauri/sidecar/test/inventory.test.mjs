@@ -25,8 +25,14 @@ const { tools } = createTools({
 const connectionTools = createMcpTools({ mcp: {}, ask: async () => null, isYes, checkCall: () => ({ level: 'safe' }) });
 const live = [...tools, ...connectionTools].map((t) => t.name);
 
+// Three tools come from the hands helper, which is built with the app and is not in a bare checkout: on Windows
+// without the helper none of them register, and the inventory records what ships, not what a bare runner can build.
+// Everything else is checked everywhere, so a renamed or deleted tool still fails on every platform.
+const helperOnly = process.platform === 'win32' && !process.env.JARVIS_HANDS
+  ? ['list_windows', 'read_window', 'act_in_app']
+  : [];
 // A name that leaves the registry is a feature the user loses.
-const gone = inv.tools.filter((n) => !live.includes(n));
+const gone = inv.tools.filter((n) => !live.includes(n) && !helperOnly.includes(n));
 assert.deepEqual(gone, [], `tools gone from the registry: ${gone.join(', ')}. Keep them: the project only adds. If one is genuinely broken or unsafe, report it to the user instead of deleting it.`);
 // Two tools with one name would silently shadow each other.
 assert.equal(new Set(live).size, live.length, 'no tool name is used twice');
