@@ -12,10 +12,15 @@ const SIDEKICK = fileURLToPath(new URL('../sidekick.mjs', import.meta.url));
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-setup-'));
 const data = path.join(home, 'data');
 
-function start() {
+// platform: run the child as if it were that platform (a preload overrides process.platform), so the Windows and macOS
+// wake-word path can be exercised on a Linux runner instead of being skipped.
+function start({ platform = null } = {}) {
   const env = { ...process.env, HOME: home, USERPROFILE: home, JARVIS_DATA_DIR: data };
-  for (const k of Object.keys(env)) if (/_API_KEY$|^JARVIS_HANDS$|^JARVIS_AGENT$/.test(k)) delete env[k];
-  const child = spawn(process.execPath, [SIDEKICK], { env, stdio: ['pipe', 'pipe', 'pipe'] });
+  for (const k of Object.keys(env)) if (/_API_KEY$|^JARVIS_HANDS$|^JARVIS_AGENT$|^JARVIS_FAKE_PLATFORM$/.test(k)) delete env[k];
+  if (platform) env.JARVIS_FAKE_PLATFORM = platform;
+  const preload = fileURLToPath(new URL('./fake-platform.cjs', import.meta.url));
+  const args = platform ? ['-r', preload, SIDEKICK] : [SIDEKICK];
+  const child = spawn(process.execPath, args, { env, stdio: ['pipe', 'pipe', 'pipe'] });
   const out = [], waiters = [];
   let buf = '', raw = '', err = '';
   child.stderr.on('data', (d) => { err += d; });
@@ -167,6 +172,23 @@ try {
     assert.ok(!(await hello(s)).geminiKey, 'CP-12: Gemini voice stays without a key');
     await s.stop();
     assert.ok(!s.raw.includes(BAD) && !s.err.includes(BAD), 'CP-12: a refused key is not printed either');
+  }
+
+  // The guide's hands-free default is not a label: the wake word it turns on is saved, the voice helper is told, and a
+  // restart still listens, so a setup that ends hands-free stays hands-free.
+  {
+    const s = start({ platform: 'win32' });
+    await hello(s);
+    const from = s.out.length;
+    s.send({ type: 'ob_wake', on: true });
+    await saved((c) => c.wakeWord === true, 'CP-12: the wake word chosen in setup is saved');
+    assert.equal((await s.next((m) => m.type === 'voice_config' && m.wake === true, 'CP-12: the helper is told to listen', from)).wake, true, 'CP-12: the wake word reaches the voice helper');
+    await s.stop();
+    const again = start({ platform: 'win32' });
+    const vc = await again.next((m) => m.type === 'voice_config', 'CP-12: a restart sends the voice config');
+    assert.equal(vc.wake, true, 'CP-12: and the wake word is still on after a restart');
+    assert.equal((await hello(again)).wakeWord, true, 'CP-12: the guide sees it on, so the closing screen can tell the truth');
+    await again.stop();
   }
 } finally {
   fs.rmSync(home, { recursive: true, force: true });
