@@ -105,3 +105,21 @@ assert.equal(parseCommand('resume').verb, 'play');
   assert.match(p.ask, /Play what, sir\?/);
   assert.equal(parseCommand('play', { media: true }).readBack, false, 'a media app in front is enough');
 }
+
+// What the recogniser writes when it hears a verb badly: a first word that is not a word is read as the verb it must be.
+{
+  const at = (t) => parseCommand(t, { changed: [], known: [], media: false });
+  assert.deepEqual([at('playd IShowSpeed').verb, at('playd IShowSpeed').target], ['play', 'IShowSpeed']);
+  assert.deepEqual([at('opne YouTube').verb, at('opne YouTube').target], ['open', 'YouTube']);
+  assert.deepEqual([at('serch for cats').verb, at('serch for cats').target], ['search', 'cats']);
+  assert.equal(at('swich to Notepad').verb, 'switch');
+  assert.equal(at('pasue').verb, 'pause', 'a verb with no object needs no second word');
+}
+
+// Real words are never rewritten into a command: only forms that are not words at all are repaired.
+{
+  const at = (t) => parseCommand(t, { changed: [], known: [], media: false });
+  assert.equal(at('opened the file earlier').kind, 'none', '"opened" is a word, so it is not a command');
+  assert.equal(at('plays IShowSpeed').kind, 'none', '"plays" is a word, so it is not a command');
+  assert.equal(at('the serch was slow').kind, 'none', 'a bad word in the middle is not a verb either');
+}

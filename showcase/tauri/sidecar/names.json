@@ -1,18 +1,254 @@
 [
-  { "name": "YouTube", "aliases": ["youtube", "you tube", "y t u b", "ytub", "ytb", "youtub", "you tub"] },
-  { "name": "IShowSpeed", "aliases": ["ishowspeed", "i show speed", "ishow speed", "i shows speed", "ishowspeeds"] },
-  { "name": "Jarvis", "aliases": ["jarvis", "javis", "jarvas", "jervis"] },
-  { "name": "WhatsApp", "aliases": ["whatsapp", "whats app", "whatsap"] },
-  { "name": "GitHub", "aliases": ["github", "git hub", "get hub"] },
-  { "name": "VS Code", "aliases": ["vs code", "v s code", "vscode", "visual studio code"] },
-  { "name": "ChatGPT", "aliases": ["chatgpt", "chat gpt", "chat g p t"] },
-  { "name": "Gemini", "aliases": ["gemini", "gemni"] },
-  { "name": "Claude", "aliases": ["claude", "claud"] },
-  { "name": "Swiggy", "aliases": ["swiggy", "swigy", "swiggi"] },
-  { "name": "Zomato", "aliases": ["zomato", "zomoto"] },
-  { "name": "Notion", "aliases": ["notion", "noshen"] },
-  { "name": "Spotify", "aliases": ["spotify", "spotifi"] },
-  { "name": "CachyOS", "aliases": ["cachyos", "cachy os", "cachey os", "cachy"] },
-  { "name": "Instagram", "aliases": ["instagram", "insta gram"] },
-  { "name": "Ollama", "aliases": ["ollama", "olama", "o llama"] }
+  {
+    "name": "Amazon",
+    "aliases": [
+      "amazon",
+      "amezon",
+      "amazan"
+    ]
+  },
+  {
+    "name": "CachyOS",
+    "aliases": [
+      "cachyos",
+      "cachy os",
+      "cachey os",
+      "cachy"
+    ]
+  },
+  {
+    "name": "ChatGPT",
+    "aliases": [
+      "chatgpt",
+      "chat gpt",
+      "chat g p t"
+    ]
+  },
+  {
+    "name": "Chrome",
+    "aliases": [
+      "chrome",
+      "crome",
+      "chrome browser"
+    ]
+  },
+  {
+    "name": "Claude",
+    "aliases": [
+      "claude",
+      "claud"
+    ]
+  },
+  {
+    "name": "Discord",
+    "aliases": [
+      "discord",
+      "discored",
+      "discrd"
+    ]
+  },
+  {
+    "name": "Explorer",
+    "aliases": [
+      "file explorer",
+      "file explore",
+      "windows explorer"
+    ]
+  },
+  {
+    "name": "Flipkart",
+    "aliases": [
+      "flipkart",
+      "flip kart",
+      "flip cart"
+    ]
+  },
+  {
+    "name": "Gemini",
+    "aliases": [
+      "gemini",
+      "gemni"
+    ]
+  },
+  {
+    "name": "GitHub",
+    "aliases": [
+      "github",
+      "git hub",
+      "get hub"
+    ]
+  },
+  {
+    "name": "Gmail",
+    "aliases": [
+      "gmail",
+      "g mail",
+      "gee mail"
+    ]
+  },
+  {
+    "name": "Google",
+    "aliases": [
+      "google",
+      "gogle",
+      "googel"
+    ]
+  },
+  {
+    "name": "Hotstar",
+    "aliases": [
+      "hotstar",
+      "hot star"
+    ]
+  },
+  {
+    "name": "Instagram",
+    "aliases": [
+      "instagram",
+      "insta gram"
+    ]
+  },
+  {
+    "name": "IShowSpeed",
+    "aliases": [
+      "ishowspeed",
+      "i show speed",
+      "ishow speed",
+      "i shows speed",
+      "ishowspeeds"
+    ]
+  },
+  {
+    "name": "Jarvis",
+    "aliases": [
+      "jarvis",
+      "javis",
+      "jarvas",
+      "jervis"
+    ]
+  },
+  {
+    "name": "LinkedIn",
+    "aliases": [
+      "linkedin",
+      "linked in",
+      "linkdin"
+    ]
+  },
+  {
+    "name": "Netflix",
+    "aliases": [
+      "netflix",
+      "net flix",
+      "netflicks"
+    ]
+  },
+  {
+    "name": "Notepad",
+    "aliases": [
+      "notepad",
+      "note pad"
+    ]
+  },
+  {
+    "name": "Notion",
+    "aliases": [
+      "notion",
+      "noshen"
+    ]
+  },
+  {
+    "name": "Ollama",
+    "aliases": [
+      "ollama",
+      "olama",
+      "o llama"
+    ]
+  },
+  {
+    "name": "Paytm",
+    "aliases": [
+      "paytm",
+      "pay tm"
+    ]
+  },
+  {
+    "name": "Slack",
+    "aliases": [
+      "slack",
+      "slak"
+    ]
+  },
+  {
+    "name": "Spotify",
+    "aliases": [
+      "spotify",
+      "spotifi"
+    ]
+  },
+  {
+    "name": "Swiggy",
+    "aliases": [
+      "swiggy",
+      "swigy",
+      "swiggi"
+    ]
+  },
+  {
+    "name": "Telegram",
+    "aliases": [
+      "telegram",
+      "tele gram"
+    ]
+  },
+  {
+    "name": "Terminal",
+    "aliases": [
+      "terminal",
+      "the terminal"
+    ]
+  },
+  {
+    "name": "Uber",
+    "aliases": [
+      "uber",
+      "oober"
+    ]
+  },
+  {
+    "name": "VS Code",
+    "aliases": [
+      "vs code",
+      "v s code",
+      "vscode",
+      "visual studio code"
+    ]
+  },
+  {
+    "name": "WhatsApp",
+    "aliases": [
+      "whatsapp",
+      "whats app",
+      "whatsap"
+    ]
+  },
+  {
+    "name": "YouTube",
+    "aliases": [
+      "youtube",
+      "you tube",
+      "y t u b",
+      "ytub",
+      "ytb",
+      "youtub",
+      "you tub"
+    ]
+  },
+  {
+    "name": "Zomato",
+    "aliases": [
+      "zomato",
+      "zomoto"
+    ]
+  }
 ]

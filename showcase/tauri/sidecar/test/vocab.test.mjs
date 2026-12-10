@@ -59,3 +59,10 @@ assert.equal(names('Open  Y T U B, then search for swigy offers.'), 'Open  YouTu
   writeFileSync(path.join(dir, 'names.json'), '{ not json');
   assert.equal(createCorrector(loadNames({ dir })).names('open ytb'), 'open YouTube');
 }
+
+// The apps and sites he will actually say, including the spellings a recogniser writes for Indian English.
+for (const [said, want] of [['flip cart', 'Flipkart'], ['net flix', 'Netflix'], ['g mail', 'Gmail'], ['crome', 'Chrome'], ['discored', 'Discord'], ['linkdin', 'LinkedIn'], ['tele gram', 'Telegram']]) {
+  assert.equal(names(said), want, `${said} -> ${want}`);
+}
+// An ordinary word is still never rewritten into a name.
+assert.equal(names('send the mail'), 'send the mail');

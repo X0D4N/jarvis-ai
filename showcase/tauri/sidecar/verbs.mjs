@@ -35,6 +35,29 @@ const VERBS = [
   { verb: 'scroll', re: /^scroll(?:\s+(up|down|left|right))?(?:\s+(?:by\s+)?(\d+))?(?:\s+(?:to the end|to the bottom|to the top))?$/i },
 ];
 
+// What the recogniser writes when it hears a verb it has no strong model of. Only forms that are not real English words
+// are repaired, and only as the first word, so an ordinary sentence is never rewritten into a command ("opened" and
+// "plays" are left alone on purpose: they are real words).
+const HEARD = new Map([
+  ['playd', 'play'], ['palay', 'play'], ['plai', 'play'], ['playe', 'play'],
+  ['opne', 'open'], ['openn', 'open'], ['opem', 'open'],
+  ['serch', 'search'], ['seach', 'search'], ['sarch', 'search'],
+  ['swich', 'switch'], ['swtich', 'switch'], ['swtch', 'switch'],
+  ['pasue', 'pause'], ['paues', 'pause'], ['paus', 'pause'],
+  ['clik', 'click'], ['clcik', 'click'],
+  ['typ', 'type'], ['scrol', 'scroll'], ['scrool', 'scroll'],
+]);
+
+/** The verb the recogniser most likely meant, when it wrote something that is not a word. */
+function heardVerb(text) {
+  const [first, ...rest] = text.split(' ');
+  const fixed = HEARD.get(first.toLowerCase());
+  if (!fixed) return text;
+  // "pasue" on its own is still pause: a verb with no object needs no second word.
+  if (!rest.length) return fixed === 'pause' ? fixed : text;
+  return `${fixed} ${rest.join(' ')}`;
+}
+
 const clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().replace(/[.?!,]+$/, '');
 // "open Swiggy please" is still "Swiggy". Not applied to what is typed: there the words are the point.
 const TRAIL = /[ ,]*(?:please|now|thanks|thank you|for me|right now|sir)$/i;
@@ -53,7 +76,8 @@ export function parseCommand(said, { changed = [], known = [], media = false } =
   if (!text) return { kind: 'none', why: 'nothing was said' };
 
   // 1. Stop first, anywhere in the line: "stop stop", "okay stop", "no never mind". "Stop the music" is media.
-  const words = text.toLowerCase().replace(LEAD, '');
+  // A misheard verb is repaired before anything is matched, so "pasue" pauses and "opne" opens.
+  const words = heardVerb(text.toLowerCase().replace(LEAD, ''));
   const first = words.split(' ')[0];
   if (MEDIA_PAUSE.test(words)) return { kind: 'action', verb: 'pause', say: 'Paused.' };
   if (STOP_FIRST.has(first) || STOP_PHRASES.some((re) => re.test(words))) return { kind: 'stop', verb: 'stop', say: 'Stopped.' };
@@ -79,7 +103,7 @@ export function parseCommand(said, { changed = [], known = [], media = false } =
     };
   }
 
-  const bare = clean(text.replace(LEAD, ''));
+  const bare = heardVerb(clean(text.replace(LEAD, '')));
   for (const { verb, re } of VERBS) {
     const m = bare.match(re);
     if (!m) continue;
