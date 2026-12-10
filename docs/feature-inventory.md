@@ -1,6 +1,6 @@
-# What this fork already does
+# What this project already does
 
-The user's rule for this fork: changes are additive. Every feature below stays, and new work extends the old thing
+The user's rule for this project: changes are additive. Every feature below stays, and new work extends the old thing
 instead of replacing it. `showcase/tauri/sidecar/test/inventory.test.mjs` fails if a tool, a subagent, a voice mode or a
 speech provider goes missing from the registry, so the rule is enforced by the test suite rather than remembered.
 

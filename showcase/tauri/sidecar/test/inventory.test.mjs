@@ -1,4 +1,4 @@
-// Nothing the fork already does may disappear by accident. Run: npm test
+// Nothing the project already does may disappear by accident. Run: npm test
 // The user's rule: changes are additive, every existing feature stays. This turns that rule into a failing test, so a
 // renamed tool or a deleted subagent is caught here instead of on his laptop. Adding is allowed (and reported, so the
 // fixture gets updated in the same commit); removing is a decision for him, not a side effect of a refactor.
@@ -27,7 +27,7 @@ const live = [...tools, ...connectionTools].map((t) => t.name);
 
 // A name that leaves the registry is a feature the user loses.
 const gone = inv.tools.filter((n) => !live.includes(n));
-assert.deepEqual(gone, [], `tools gone from the registry: ${gone.join(', ')}. Keep them: the fork only adds. If one is genuinely broken or unsafe, report it to the user instead of deleting it.`);
+assert.deepEqual(gone, [], `tools gone from the registry: ${gone.join(', ')}. Keep them: the project only adds. If one is genuinely broken or unsafe, report it to the user instead of deleting it.`);
 // Two tools with one name would silently shadow each other.
 assert.equal(new Set(live).size, live.length, 'no tool name is used twice');
 
