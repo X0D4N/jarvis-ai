@@ -69,8 +69,20 @@ install_macos() {
   for _ in 1 2 3 4 5; do pgrep -f '/Jarvis\.app/Contents/MacOS/' >/dev/null 2>&1 || break; sleep 1; done
 
   say "-> installing to $dest/Jarvis.app"
+  # Copy next to the target first and swap only once the copy is complete, so a
+  # failed copy leaves the working install in place instead of no app at all.
+  local staged="$dest/Jarvis.app.new"
+  rm -rf "$staged"
+  if ! ditto "$app" "$staged"; then
+    rm -rf "$staged"
+    hdiutil detach -quiet "$mnt" || true
+    die "couldn't copy Jarvis.app to $dest; the installed copy was left alone."
+  fi
   rm -rf "$dest/Jarvis.app"
-  ditto "$app" "$dest/Jarvis.app" || { hdiutil detach -quiet "$mnt" || true; die "couldn't copy Jarvis.app to $dest."; }
+  if ! mv "$staged" "$dest/Jarvis.app"; then
+    hdiutil detach -quiet "$mnt" || true
+    die "couldn't move Jarvis.app into $dest; the new copy is in $staged."
+  fi
   hdiutil detach -quiet "$mnt" || true
   # Belt and braces: curl sets no quarantine flag, but clear one if something else did.
   xattr -dr com.apple.quarantine "$dest/Jarvis.app" 2>/dev/null || true
@@ -86,6 +98,13 @@ install_linux() {
   bin="$dir/Jarvis.AppImage"
   apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
   mkdir -p "$apps"
+
+  # A proxy or captive portal can answer a download with an HTML page, and
+  # replacing a working install with that leaves nothing that runs. An AppImage
+  # is an ELF binary, so check before touching the installed copy.
+  if ! head -c 4 "$file" | cmp -s - <(printf '\177ELF'); then
+    die "the downloaded file isn't a Linux executable (a proxy or an error page, most likely); nothing was installed."
+  fi
 
   pkill -f "$bin" >/dev/null 2>&1 || true
   say "-> installing to $bin"
