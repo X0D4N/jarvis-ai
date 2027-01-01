@@ -18,6 +18,30 @@ const STOP_PHRASES = [/^never ?mind\b/i, /^forget it\b/i, /^stop (it|that)\b/i, 
 /** Verbs that must ask before acting, whatever the object. */
 const DESTRUCTIVE = /\b(delete|remove|uninstall|send|submit|post|pay|buy|purchase|order|close|quit|erase|format|shutdown|restart|sign out|log out)\b/i;
 
+/** The verbs that reach the machine itself rather than a window: the volume, the screen's brightness, and closing
+ *  what is in front. Kept apart from VERBS because they are a direction or a level, not an object, and they are
+ *  matched before "open", which would otherwise read "turn it up" as opening something called "it up". Pure. */
+export function systemVerb(text) {
+  const t = String(text ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const lvl = (n) => Math.max(0, Math.min(100, Number(n)));
+  // Volume. "Turn it up" is the volume: the brightness has to say so.
+  if (/^(?:volume|sound) up$|^(?:turn|put|make) (?:it|the (?:volume|sound)) up$|^louder$|^(?:turn )?it up$/.test(t)) return { verb: 'volume', direction: 'up', say: 'Louder.' };
+  if (/^(?:volume|sound) down$|^(?:turn|put|make) (?:it|the (?:volume|sound)) down$|^(?:quieter|softer)$|^(?:turn )?it down$/.test(t)) return { verb: 'volume', direction: 'down', say: 'Quieter.' };
+  if (/^(?:mute|silence)(?: (?:it|the (?:volume|sound)))?$/.test(t)) return { verb: 'volume', direction: 'mute', say: 'Muted.' };
+  if (/^unmute(?: (?:it|the (?:volume|sound)))?$/.test(t)) return { verb: 'volume', direction: 'unmute', say: 'Sound on.' };
+  // Brightness: it has to name the screen, so "turn it up" is never ambiguous.
+  if (/^(?:brightness|screen|display) (?:up|brighter)$|^(?:turn|put|make) (?:it|the (?:screen|brightness)) (?:up|brighter)$|^brighter$/.test(t)) return { verb: 'brightness', direction: 'up', say: 'Brighter.' };
+  if (/^(?:brightness|screen|display) (?:down|dimmer)$|^(?:turn|put|make) (?:it|the (?:screen|brightness)) (?:down|dimmer)$|^dimmer$/.test(t)) return { verb: 'brightness', direction: 'down', say: 'Dimmer.' };
+  const b = t.match(/^set (?:the )?(?:brightness|screen) to (\d{1,3})(?: ?(?:percent|%))?$/);
+  if (b) { const n = lvl(b[1]); return { verb: 'brightness', level: n, say: `Brightness ${n}.` }; }
+  // Closing what is in front. Not the assistant: "stop" is matched before any of this.
+  // Closing loses work, so it always asks first: the door holds it until he answers, like any other destructive verb.
+  if (/^(?:close|shut|dismiss) (?:this|that|it|the (?:window|app)|this (?:window|app)|that (?:window|app))$/.test(t)) {
+    return { verb: 'close', readBack: true, ask: 'Close the window in front?', why: 'closing loses anything unsaved', say: 'Closing it.' };
+  }
+  return null;
+}
+
 /** Spoken lead-ins that carry no meaning, dropped before the grammar runs. */
 const LEAD = /^(?:(?:hey|ok|okay|jarvis|please|can you|could you|would you|i want you to|i need you to|go ahead and|just)[ ,]+)+/i;
 
@@ -26,6 +50,9 @@ const MEDIA_PAUSE = /^(?:pause|pause (?:the )?(?:music|video|playback|song|track
 
 const VERBS = [
   // Before "open", which would otherwise read "run a diagnostic" as opening something called "a diagnostic".
+  { verb: 'volume', re: /^(?!)never$/ }, // matched by systemVerb, listed so the report says the grammar covers it
+  { verb: 'brightness', re: /^(?!)never$/ },
+  { verb: 'close', re: /^(?!)never$/ },
   { verb: 'diagnose', re: /^(?:diagnose|diagnostics?|(?:run|do|perform) (?:a |the )?(?:diagnostics?|self[- ]?test)|self[- ]?test|check (?:your|the) setup|(?:write|make|save|create) (?:me )?(?:a |the )?diagnostics?(?: file| report| log)?|save (?:the )?diagnostics?|what(?:'s| is) wrong)(?:\s+(?:please|now|jarvis))?$/i },
   { verb: 'open', re: /^(?:open|launch|start|run|bring up)\s+(.+)$/i },
   { verb: 'search', re: /^(?:search|google|look up|find)\s+(?:for\s+)?(.+)$/i },
@@ -106,6 +133,12 @@ export function parseCommand(said, { changed = [], known = [], media = false } =
   }
 
   const bare = heardVerb(clean(text.replace(LEAD, '')));
+  // The machine's own verbs come before the window ones, so "turn it up" is never an app called "it up".
+  const sys = systemVerb(bare);
+  if (sys) {
+    const step = { ...sys, readBack: !!sys.readBack };
+    return { kind: 'action', ...step, ...(sys.ask ? { ask: sys.ask } : {}), ...(sys.why ? { why: sys.why } : {}), steps: [step] };
+  }
   for (const { verb, re } of VERBS) {
     const m = bare.match(re);
     if (!m) continue;

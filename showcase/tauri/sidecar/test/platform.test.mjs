@@ -1,7 +1,7 @@
 // What the model is told about each system, and which features each one gets. Run: npm test
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { canCircle, canSnap, hasHands, hasHotkeys, hasVoice, hasWakeWord, linuxSession, mediaCommands, micTrouble, needsVoiceModel, platformLine, highlightChord, samePair, seesPointer, writeChord, writeChords } from '../platform.mjs';
+import { brightnessScript, canCircle, canSnap, hasHands, hasHotkeys, hasVoice, hasWakeWord, linuxSession, mediaCommands, micTrouble, needsVoiceModel, platformLine, highlightChord, samePair, seesPointer, writeChord, writeChords } from '../platform.mjs';
 
 const win = platformLine('win32', { arch: 'x64', release: '10.0.22631' });
 assert.match(win, /^Platform: Windows 11 on x64\./);
@@ -142,4 +142,17 @@ assert.equal(writeChord('win32', TALK, 'off'), null);
   assert.deepEqual(mediaCommands('pause', 'x11'), [['playerctl', ['pause']], ['xdotool', ['key', 'XF86AudioPause']]], 'X11: then the media key');
   assert.deepEqual(mediaCommands('play', 'wayland'), [['playerctl', ['play']]], 'play is play, not a toggle');
   assert.equal(mediaCommands('pause')[0][0], 'playerctl', 'a session it was not told about is treated as Wayland');
+}
+
+// Brightness on Windows: one WMI call, a step up or down, or a level. A desktop monitor has no such control, which is
+// the caller's problem to say plainly; the script itself only has to be the right script.
+{
+  const up = brightnessScript({ direction: 'up' });
+  assert.match(up, /WmiMonitorBrightness/, 'it reads the current level first');
+  assert.match(up, /\$b \+ \(10\)/, 'up is ten points');
+  assert.match(brightnessScript({ direction: 'down' }), /\$b \+ \(-10\)/, 'down is minus ten');
+  assert.match(brightnessScript({ level: 40 }), /\$n = 40;/, 'a level is set as given');
+  assert.match(brightnessScript({ level: 400 }), /\$n = 100;/, 'and clamped to a hundred');
+  assert.match(brightnessScript({ level: -5 }), /\$n = 0;/, 'and floored at zero');
+  assert.match(up, /WmiSetBrightness\(1, \$n\)/, 'the write goes through the methods class');
 }

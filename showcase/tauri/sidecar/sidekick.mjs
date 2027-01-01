@@ -58,7 +58,7 @@ import { GEMINI_CHOICES, GEMINI_DEFAULT_VOICE, GEMINI_LOOK_VOICES, GEMINI_MODEL,
 import { createSecrets, retryLoad, runInput } from './secrets.mjs';
 import { showTrayIcon } from './wintray.mjs';
 import { createActivity } from './activity.mjs';
-import { canCircle, canSnap, cleanMics, highlightChord, mediaCommands, talkChords, hasHands, hasHotkeys, hasVoice, hasWakeWord, linuxSession, micTrouble, needsVoiceModel, platformLine, samePair, seesPointer, writeChord, writeChords } from './platform.mjs';
+import { brightnessScript, canCircle, canSnap, cleanMics, highlightChord, mediaCommands, talkChords, hasHands, hasHotkeys, hasVoice, hasWakeWord, linuxSession, micTrouble, needsVoiceModel, platformLine, samePair, seesPointer, writeChord, writeChords } from './platform.mjs';
 import { openAuth, accountKeys, fallbackModel, keyCards, keyKinds, seesImages, signInCards } from './providers.mjs';
 import { needFor, whyNot } from './pick.mjs';
 import { createFrontDoor } from './frontdoor.mjs';
@@ -2845,6 +2845,38 @@ async function runVerb(step) {
       case 'play': say(waiting(waits++)); return await playThing(step.target);
       // Pause is a media key through the hands helper on Windows: no extra dependency, and it reaches whichever app
       // owns the session. Linux has no hands helper, so it goes through MPRIS (playerctl) instead.
+      // The volume, the screen's brightness, and closing what is in front: the machine's own verbs.
+      case 'volume': {
+        const key = step.direction === 'up' ? 'volumeup' : step.direction === 'down' ? 'volumedown' : 'mute'; // unmute is the same key
+        if (process.platform === 'win32' || process.platform === 'darwin') return await inApp([{ do: 'key', key }]);
+        if (process.platform === 'linux') {
+          const args = step.direction === 'mute' ? ['set-sink-mute', '@DEFAULT_SINK@', '1']
+            : step.direction === 'unmute' ? ['set-sink-mute', '@DEFAULT_SINK@', '0']
+              : ['set-sink-volume', '@DEFAULT_SINK@', step.direction === 'down' ? '-10%' : '+10%'];
+          const out = await run('pactl', args, 4000);
+          if (out.startsWith("(couldn't run")) return { ok: false, why: 'I have no way to reach the sound here: pactl is not installed.' };
+          return { ok: true, result: out || `pactl ${args.join(' ')}` };
+        }
+        return { ok: false, why: `no way to change the volume on this platform yet` };
+      }
+      case 'brightness': {
+        if (process.platform === 'win32') {
+          const out = await run('powershell', ['-NoProfile', '-NonInteractive', '-Command', brightnessScript(step)], 8000);
+          if (!/^\d+$/.test(out.trim())) return { ok: false, why: 'This screen does not let me change its brightness from here. The keys on the laptop still work.' };
+          return { ok: true, result: out.trim() };
+        }
+        if (process.platform === 'linux') {
+          const out = await run('brightnessctl', ['set', step.level != null ? `${step.level}%` : step.direction === 'down' ? '10%-' : '+10%'], 4000);
+          if (out.startsWith("(couldn't run")) return { ok: false, why: 'I have no way to change the brightness here: brightnessctl is not installed.' };
+          return { ok: true, result: out || 'brightness set' };
+        }
+        return { ok: false, why: 'no way to change the brightness on this platform yet' };
+      }
+      case 'close':
+        // The front window, not the assistant. The front door asks before this runs, because closing loses work.
+        if (process.platform === 'win32') return await inApp([{ do: 'key', key: 'alt+f4' }]);
+        if (process.platform === 'darwin') return await inApp([{ do: 'key', key: 'cmd+w' }]);
+        return { ok: false, why: 'no way to close a window on this platform yet' };
       case 'pause':
         // Windows: the media key through the hands helper. Untouched by the Linux path below.
         if (process.platform === 'win32') return await inApp([{ do: 'key', key: 'playpause' }]);

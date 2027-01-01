@@ -64,7 +64,7 @@ for (const said of ['remind me at six', 'how many files are on my desktop', 'mut
 assert.equal(parseCommand('').kind, 'none');
 
 // The coverage list is what the report claims.
-assert.deepEqual(covers(), ['diagnose', 'open', 'search', 'click', 'type', 'switch', 'read', 'play', 'scroll'], 'diagnose is matched before open, which would read "run a diagnostic" as opening something');
+assert.deepEqual(covers(), ['volume', 'brightness', 'close', 'diagnose', 'open', 'search', 'click', 'type', 'switch', 'read', 'play', 'scroll'], 'diagnose is matched before open, which would read "run a diagnostic" as opening something');
 
 // Compounds: his own failure sentence is two verbs and must not go to the model.
 {
@@ -132,4 +132,30 @@ assert.equal(parseCommand('resume').verb, 'play');
     assert.equal(at(said).kind, 'action');
   }
   assert.match(at('diagnose').say, /Running a diagnostic/);
+}
+
+// The machine's own verbs: the volume, the screen's brightness, and closing what is in front. A direction or a level,
+// never an app, so "turn it up" cannot become "open it up".
+{
+  const at = (said) => parseCommand(said, { changed: [], known: [], media: false });
+  for (const [said, dir] of [['turn it up', 'up'], ['volume up', 'up'], ['louder', 'up'], ['turn the volume up', 'up'],
+    ['volume down', 'down'], ['quieter', 'down'], ['softer', 'down'], ['turn it down', 'down'],
+    ['mute', 'mute'], ['mute it', 'mute'], ['unmute', 'unmute']]) {
+    assert.equal(at(said).verb, 'volume', `${said} is the volume`);
+    assert.equal(at(said).direction, dir, `${said} goes ${dir}`);
+  }
+  for (const [said, dir] of [['brighter', 'up'], ['brightness up', 'up'], ['turn the screen up', 'up'],
+    ['dimmer', 'down'], ['brightness down', 'down'], ['turn the brightness down', 'down']]) {
+    assert.equal(at(said).verb, 'brightness', `${said} is the brightness`);
+    assert.equal(at(said).direction, dir, `${said} goes ${dir}`);
+  }
+  assert.equal(at('set brightness to 40').level, 40, 'a level is read');
+  assert.equal(at('set the screen to 40').level, 40, 'a level on the screen too');
+  assert.equal(at('set brightness to 400').level, 100, 'and clamped to what a screen can do');
+  assert.equal(at('close this').verb, 'close', 'closing what is in front');
+  assert.equal(at('close it').verb, 'close');
+  assert.equal(at('close the window').verb, 'close');
+  assert.equal(at('close chrome').kind, 'none', 'a named app is not guessed at: nothing is closed by name yet');
+  assert.equal(at('open chrome').verb, 'open', 'and open still opens');
+  assert.equal(at('stop').kind, 'stop', 'stop is still matched before any of this');
 }

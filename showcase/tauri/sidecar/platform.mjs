@@ -27,6 +27,20 @@ export function linuxSession(env = process.env) {
   return String(env.XDG_SESSION_TYPE ?? '').toLowerCase() === 'wayland' || env.WAYLAND_DISPLAY ? 'wayland' : 'x11';
 }
 
+/** The PowerShell that moves the screen's brightness, by a step or to a level. WMI is the only route Windows gives a
+ *  normal app without a driver of its own; a desktop monitor has no such control and the command fails, which the
+ *  caller says plainly instead of pretending. Pure, so the script is tested without Windows. */
+export function brightnessScript({ direction, level } = {}) {
+  const target = level == null ? null : Math.max(0, Math.min(100, Number(level) || 0));
+  const step = direction === 'down' ? -10 : 10;
+  return [
+    '$b = (Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorBrightness -ErrorAction Stop).CurrentBrightness;',
+    target == null ? `$n = [math]::Max(0, [math]::Min(100, $b + (${step})));` : `$n = ${target};`,
+    '(Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorBrightnessMethods -ErrorAction Stop).WmiSetBrightness(1, $n);',
+    '$n',
+  ].join(' ');
+}
+
 /** Media control on Linux, as command lines to try in order. MPRIS through playerctl works on Wayland and X11 with
  *  no root and reaches whatever registers a player (Chrome, Spotify, VLC); xdotool's media key is the X11 fallback for
  *  a machine without playerctl. Pure, so the order is tested without a desktop. */

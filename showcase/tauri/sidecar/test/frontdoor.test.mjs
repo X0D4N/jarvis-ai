@@ -35,6 +35,22 @@ const setup = (opts = {}) => {
   assert.deepEqual(said, ['Reading the screen.']);
 }
 
+// The machine's own verbs reach the door: the volume runs, and closing asks first because it loses work.
+{
+  const { door, said, acted } = setup();
+  const r = await door.handle('turn it up');
+  assert.equal(r.kind, 'ran');
+  assert.deepEqual(acted.map((s) => [s.verb, s.direction]), [['volume', 'up']]);
+  assert.deepEqual(said, ['Louder.']);
+}
+{
+  const { door, said, acted } = setup();
+  const r = await door.handle('close this');
+  assert.equal(r.kind, 'ask', 'closing asks before it closes anything');
+  assert.deepEqual(acted, [], 'and nothing ran');
+  assert.equal(said.length, 1);
+}
+
 // "diagnose" is a verb of its own, said before it starts, and it never reaches the model.
 {
   const { door, said, acted } = setup();
