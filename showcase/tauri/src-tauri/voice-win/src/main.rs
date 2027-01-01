@@ -24,7 +24,7 @@ mod keys;
 mod wake;
 
 use audio::{MicError, Sink, Source};
-use parakeet_rs::{ExecutionConfig, ParakeetTDT, Transcriber};
+use parakeet_rs::{ExecutionConfig, ParakeetTDT, ParakeetUnified, Transcriber};
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
@@ -69,28 +69,61 @@ struct Job {
     wake: bool,
 }
 
-fn model_present(dir: &Path) -> bool {
-    dir.join("vocab.txt").is_file() && dir.join("encoder-model.int8.onnx").is_file() && dir.join("decoder_joint-model.int8.onnx").is_file()
+/// Which recogniser a model folder holds: the Unified export (tokenizer.model beside encoder.int8.onnx) or the TDT one
+/// (vocab.txt beside encoder-model.int8.onnx). The two are loaded by the same library but are different graphs, so the
+/// folder decides, and a folder with neither is not a model at all.
+fn model_kind(dir: &Path) -> Option<&'static str> {
+    if dir.join("tokenizer.model").is_file() && dir.join("encoder.int8.onnx").is_file() && dir.join("decoder_joint.int8.onnx").is_file() {
+        Some("unified")
+    } else if dir.join("vocab.txt").is_file() && dir.join("encoder-model.int8.onnx").is_file() && dir.join("decoder_joint-model.int8.onnx").is_file() {
+        Some("tdt")
+    } else {
+        None
+    }
 }
 
-fn load_model(dir: &Path) -> Result<ParakeetTDT, String> {
+fn model_present(dir: &Path) -> bool {
+    model_kind(dir).is_some()
+}
+
+/// Either recogniser, behind one call: the rest of this file does not care which one is loaded.
+enum Asr {
+    Tdt(ParakeetTDT),
+    Unified(ParakeetUnified),
+}
+
+impl Asr {
+    fn transcribe(&mut self, audio: Vec<f32>) -> parakeet_rs::Result<parakeet_rs::TranscriptionResult> {
+        match self {
+            Asr::Tdt(a) => a.transcribe_samples(audio, RATE, 1, None),
+            Asr::Unified(a) => a.transcribe_samples(audio, RATE, 1, None),
+        }
+    }
+}
+
+fn load_model(dir: &Path) -> Result<Asr, String> {
     // Half the cores: quick enough to read a minute of speech in a second or two, without starving the PC.
     let threads = thread::available_parallelism().map(|n| n.get() / 2).unwrap_or(2).clamp(1, 8);
     let t0 = Instant::now();
     let env = parakeet_rs::ort::init().with_name("jarvis-voice").build().map_err(|e| e.to_string())?;
     let config = ExecutionConfig::new().with_environment(env).with_intra_threads(threads);
-    let mut asr = ParakeetTDT::from_pretrained(dir, Some(config)).map_err(|e| e.to_string())?;
+    let kind = model_kind(dir).ok_or_else(|| format!("no recogniser in {}", dir.display()))?;
+    let mut asr = if kind == "unified" {
+        Asr::Unified(ParakeetUnified::from_pretrained(dir, Some(config)).map_err(|e| e.to_string())?)
+    } else {
+        Asr::Tdt(ParakeetTDT::from_pretrained(dir, Some(config)).map_err(|e| e.to_string())?)
+    };
     // One short warm-up run, so the first real request doesn't pay for ONNX Runtime's setup.
-    let _ = asr.transcribe_samples(vec![0.0; RATE as usize / 2], RATE, 1, None);
-    log(&format!("model ready in {:.1}s ({threads} threads)", t0.elapsed().as_secs_f64()));
+    let _ = asr.transcribe(vec![0.0; RATE as usize / 2]);
+    log(&format!("model ready in {:.1}s ({threads} threads, {kind})", t0.elapsed().as_secs_f64()));
     Ok(asr)
 }
 
-fn transcribe(asr: &mut ParakeetTDT, audio: Vec<f32>) -> String {
+fn transcribe(asr: &mut Asr, audio: Vec<f32>) -> String {
     if audio.len() < RATE as usize / 5 {
         return String::new();
     }
-    match asr.transcribe_samples(audio, RATE, 1, None) {
+    match asr.transcribe(audio) {
         Ok(r) => r.text.split_whitespace().collect::<Vec<_>>().join(" "),
         Err(e) => {
             log(&format!("transcribe: {e}"));

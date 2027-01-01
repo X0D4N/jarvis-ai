@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { MODEL, downloadModel, isReady, totalBytes } from '../voicemodel.mjs';
+import { MODEL, MODELS, UNIFIED, chooseModel, downloadModel, isReady, totalBytes } from '../voicemodel.mjs';
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-model-test-'));
 process.on('exit', () => fs.rmSync(TMP, { recursive: true, force: true }));
@@ -91,4 +91,25 @@ console.log('voice model download tests: passed');
     assert.ok(f.size > 1000, `${f.name}: a size to check the download against`);
   }
   assert.ok(totalBytes() > 600e6 && totalBytes() < 700e6, 'about 660 MB, which is what the page says it will download');
+}
+
+// Two recognisers, and which one is used: the setting wins, then whatever is already downloaded, and a fresh install
+// downloads the better one. A folder with neither is never preferred over one that is complete.
+{
+  assert.deepEqual(MODELS.map((m) => m.id), ['parakeet-unified-0.6b-int8', 'parakeet-tdt-0.6b-v3-int8'], 'Unified first, TDT beside it');
+  for (const m of MODELS) {
+    assert.match(m.base, /\/resolve\/[0-9a-f]{40}\//, `${m.id}: pinned to one full commit`);
+    for (const f of m.files) {
+      assert.match(f.sha256, /^[0-9a-f]{64}$/, `${m.id}/${f.name}: a hash`);
+      assert.ok(f.size > 1000, `${m.id}/${f.name}: a size`);
+    }
+  }
+  // The two exports do not share file names: the loader tells them apart by what is in the folder.
+  const names = (m) => m.files.map((f) => f.name);
+  assert.ok(names(UNIFIED).includes('tokenizer.model') && !names(UNIFIED).includes('vocab.txt'), 'Unified: sentencepiece vocabulary');
+  assert.ok(names(MODEL).includes('vocab.txt') && !names(MODEL).includes('tokenizer.model'), 'TDT: word list');
+  // The setting is honoured even when the other one is the one on disk.
+  assert.equal(chooseModel({ voiceModel: 'tdt' }).id, 'parakeet-tdt-0.6b-v3-int8');
+  assert.equal(chooseModel({ voiceModel: 'unified' }).id, 'parakeet-unified-0.6b-int8');
+  assert.equal(chooseModel({}).id, 'parakeet-unified-0.6b-int8', 'a fresh install goes for the better one');
 }

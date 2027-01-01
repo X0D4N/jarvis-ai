@@ -22,6 +22,37 @@ export const MODEL = {
   ],
 };
 
+// The Unified export of the same 0.6B family: better on the names and acronyms the TDT model splits into ordinary
+// words, and its own streaming decode. Licensed by NVIDIA under the NVIDIA Open Model License; the weights are
+// downloaded from Hugging Face, never shipped with the app. Sizes and SHA-256 are from the files as downloaded from
+// this commit, which is pinned because an export can be rewritten in place (see MODEL above).
+export const UNIFIED = {
+  id: 'parakeet-unified-0.6b-int8',
+  base: 'https://huggingface.co/laniakita/parakeet-unified-en-0.6b-ONNX/resolve/7516e8f6b926df4cb271f27ae02747fb2ab69040/',
+  files: [
+    { name: 'encoder.int8.onnx', size: 42606669, sha256: 'c81adfab77634e00c1668a221a14f244c5fb3409e7c14eeebaf6ac963425910f' },
+    { name: 'encoder.int8.onnx.data', size: 611491584, sha256: '3d54dd04646c15677bd2844a84df3770b12cc1ce183481f7b6e0def31c92114a' },
+    { name: 'decoder_joint.int8.onnx', size: 8995064, sha256: '7f76ad5f35035f25630075699c6c942a2c0c05ff42cb398f966f3c256d148e1e' },
+    { name: 'tokenizer.model', size: 251056, sha256: '07d4e5a63840a53ab2d4d106d2874768143fb3fbdd47938b3910d2da05bfb0a9' },
+  ],
+};
+
+/** Every recogniser this app can run, the better one first. */
+export const MODELS = [UNIFIED, MODEL];
+
+/**
+ * Which recogniser to use. `config.voiceModel` ('unified' or 'tdt') settles it; otherwise Unified when it is already
+ * downloaded, then the TDT one when that is, and Unified for a fresh download. A half-downloaded model is never
+ * chosen over one that is complete, so a broken download cannot leave him without a recogniser.
+ */
+export function chooseModel(config = {}) {
+  const want = config?.voiceModel === 'tdt' ? MODEL : config?.voiceModel === 'unified' ? UNIFIED : null;
+  if (want) return want;
+  if (isReady(modelDir(UNIFIED), UNIFIED)) return UNIFIED;
+  if (isReady(modelDir(MODEL), MODEL)) return MODEL;
+  return UNIFIED;
+}
+
 export const totalBytes = (model = MODEL) => model.files.reduce((n, f) => n + f.size, 0);
 export const sizeLabel = (model = MODEL) => `${Math.round(totalBytes(model) / 1e6)} MB`;
 

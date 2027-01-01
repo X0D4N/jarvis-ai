@@ -39,7 +39,7 @@ import { cancelHighlightOpen, createLiveCall, lookAtArea, openForHighlight } fro
 import { listenThenAsk } from './areaask.mjs';
 import { KEY_NAME as SYNC_KEY, MIN_PASSPHRASE, checkFolder, folderReady, merge as syncMerge, newDevice, prepareFolder, readRemotes, suggestFolders, tooMuchGone, writeOwn } from './sync.mjs';
 import { EMOTES, EchoFilter, ReplyStream, ThoughtFilter } from './reply.mjs';
-import { downloadModel, isReady, modelDir, sizeLabel, totalBytes } from './voicemodel.mjs';
+import { chooseModel, downloadModel, isReady, modelDir, sizeLabel, totalBytes } from './voicemodel.mjs';
 import { SLOW_TOOLS, copyText, createTools, expand, fitImage, imageBlock, oneYesNoAtATime, winOpen } from './tools.mjs';
 import { describeMarks } from './marks.mjs';
 import { faviconFor } from './draw.mjs';
@@ -204,9 +204,13 @@ const VOICE_OK = hasVoice(process.platform);
 // is downloaded once: from the setup guide, or the first time voice is used.
 const NEEDS_MODEL = needsVoiceModel(process.platform);
 const WAKE_OK = hasWakeWord(process.platform);
-const MODEL_DIR = modelDir();
-const voiceModel = { status: !NEEDS_MODEL || isReady(MODEL_DIR) ? 'ready' : 'missing', done: 0, total: totalBytes(), error: null };
+// The recogniser in use: Unified when it is there, the TDT one when that is, and Unified for a fresh download.
+const MODEL_DIR = () => modelDir(chooseModel(config));
+const MODEL_NOW = () => chooseModel(config);
+const voiceModel = { status: 'missing', done: 0, total: 0, error: null }; // settled once the config is loaded, below
 const voiceReady = () => voiceModel.status === 'ready';
+// Which recogniser and where it lives, settled as soon as the config is read (below), so everything after this point
+// asks the same question and gets the same answer.
 let config = { ...DEFAULTS };
 let brainMigrated = false; // the old second brain setting was changed to today's shape (saved once saveConfig is there)
 let diagnosing = false; // a diagnostics file is being made (diagnostics.mjs)
@@ -225,6 +229,8 @@ let shellInfo = null; // resolves the shell's reply to it: screens, tray, panel,
   // Before the Second brain page: the setting was the root folder alone. Its locations are found in it, once.
   if (typeof config.secondBrain === 'string') { config.secondBrain = migrateBrain(config.secondBrain); brainMigrated = true; }
 }
+voiceModel.status = !NEEDS_MODEL || isReady(MODEL_DIR(), MODEL_NOW()) ? 'ready' : 'missing';
+voiceModel.total = totalBytes(MODEL_NOW());
 // The second brain's locations in use (null when off or its root is gone): the saved ones, and each one left unset
 // found in root again (each new chat looks again; a saved one is never replaced). File tools, prompt and skills follow it.
 const brain = () => resolveBrain(config.secondBrain, HOME);
@@ -2391,7 +2397,7 @@ let langInfo = null; // what the voice helper settled on for it: { id, engine, o
 // speech model (in Live the helper has no takes; its wake word opens a call, live_wake).
 const liveTalk = () => MAC && voiceModeOf(config) === 'live';
 const voiceConfig = () => {
-  send({ type: 'voice_config', enabled: VOICE_OK && (liveTalk() || (config.voice && voiceReady())), mute: config.muteWhileTalking !== false, sound: !!config.sound, wake: WAKE_OK && !!config.wakeWord, wakeName: config.wakeName || '', lang: MAC ? speechLangId() : 'auto', live: voiceModeOf(config) === 'live', ...(NEEDS_MODEL ? { model: MODEL_DIR } : {}) });
+  send({ type: 'voice_config', enabled: VOICE_OK && (liveTalk() || (config.voice && voiceReady())), mute: config.muteWhileTalking !== false, sound: !!config.sound, wake: WAKE_OK && !!config.wakeWord, wakeName: config.wakeName || '', lang: MAC ? speechLangId() : 'auto', live: voiceModeOf(config) === 'live', ...(NEEDS_MODEL ? { model: MODEL_DIR() } : {}) });
   // The native listening pill beside the cursor stays hidden while the notch capsule is where I appear.
   send({ type: 'pill', on: notchMode() === 'off' });
 };
@@ -2409,10 +2415,10 @@ function modelUpdate(force) {
 async function getVoiceModel() {
   if (!NEEDS_MODEL || voiceReady() || voiceModel.status === 'downloading') return;
   Object.assign(voiceModel, { status: 'downloading', error: null });
-  logLine('voice_model', { phase: 'start', dir: MODEL_DIR });
+  logLine('voice_model', { phase: 'start', dir: MODEL_DIR(), id: MODEL_NOW().id });
   modelUpdate(true);
   try {
-    await downloadModel(MODEL_DIR, { onProgress: ({ done, total }) => { voiceModel.done = done; voiceModel.total = total; modelUpdate(false); } });
+    await downloadModel(MODEL_DIR(), { model: MODEL_NOW(), onProgress: ({ done, total }) => { voiceModel.done = done; voiceModel.total = total; modelUpdate(false); } });
     voiceModel.status = 'ready';
     logLine('voice_model', { phase: 'ready' });
     voiceConfig();
