@@ -1,7 +1,7 @@
 // What the model is told about each system, and which features each one gets. Run: npm test
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { brightnessScript, canCircle, canSnap, hasHands, hasHotkeys, hasVoice, hasWakeWord, linuxSession, mediaCommands, micTrouble, needsVoiceModel, platformLine, highlightChord, samePair, seesPointer, writeChord, writeChords } from '../platform.mjs';
+import { brightnessScript, canCircle, canSnap, hasHands, hasHotkeys, hasVoice, hasWakeWord, linuxSession, mediaCommands, micTrouble, needsVoiceModel, platformLine, highlightChord, samePair, matchWindow, seesPointer, wordNumber, writeChord, writeChords } from '../platform.mjs';
 
 const win = platformLine('win32', { arch: 'x64', release: '10.0.22631' });
 assert.match(win, /^Platform: Windows 11 on x64\./);
@@ -155,4 +155,24 @@ assert.equal(writeChord('win32', TALK, 'off'), null);
   assert.match(brightnessScript({ level: 400 }), /\$n = 100;/, 'and clamped to a hundred');
   assert.match(brightnessScript({ level: -5 }), /\$n = 0;/, 'and floored at zero');
   assert.match(up, /WmiSetBrightness\(1, \$n\)/, 'the write goes through the methods class');
+}
+
+// A level said out loud, and the window an app name means. Both pure, both used by the voice verbs.
+{
+  assert.equal(wordNumber('forty'), 40);
+  assert.equal(wordNumber('fourty'), 40, 'the spelling people actually type');
+  assert.equal(wordNumber('fifty five'), 55);
+  assert.equal(wordNumber('fifty-five'), 55);
+  assert.equal(wordNumber('one hundred'), 100);
+  assert.equal(wordNumber('100'), 100);
+  assert.equal(wordNumber('seven'), 7);
+  assert.equal(wordNumber('banana'), null, 'not a number is not a number');
+  assert.equal(wordNumber('twenty banana'), null);
+
+  const wins = [{ app: 'Chrome', title: 'YouTube', id: 1 }, { app: 'Google Chrome Canary', title: 'x', id: 2 }, { app: 'Notepad', title: 'notes', id: 3 }];
+  assert.equal(matchWindow(wins, 'chrome').id, 1, 'the app itself wins over one that starts with it');
+  assert.equal(matchWindow(wins, 'notepad').id, 3);
+  assert.equal(matchWindow(wins, 'pad').id, 3, 'then a name it contains');
+  assert.equal(matchWindow(wins, 'spotify'), null, 'nothing open is nothing to close');
+  assert.equal(matchWindow(null, 'chrome'), null, 'and no list is no match');
 }

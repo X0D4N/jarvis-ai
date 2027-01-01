@@ -10,6 +10,7 @@
 //   - a verb that matches but whose object is ambiguous or half-heard says "did you mean" in one line and waits.
 //
 // Pure: no I/O, no provider, no platform. The caller does the acting.
+import { wordNumber } from './platform.mjs';
 
 /** Words that end whatever is running. Matched before any other verb, on the first word said. */
 const STOP_FIRST = new Set(['stop', 'cancel', 'abort', 'enough', 'stahp', 'hush']);
@@ -32,13 +33,16 @@ export function systemVerb(text) {
   // Brightness: it has to name the screen, so "turn it up" is never ambiguous.
   if (/^(?:brightness|screen|display) (?:up|brighter)$|^(?:turn|put|make) (?:it|the (?:screen|brightness)) (?:up|brighter)$|^brighter$/.test(t)) return { verb: 'brightness', direction: 'up', say: 'Brighter.' };
   if (/^(?:brightness|screen|display) (?:down|dimmer)$|^(?:turn|put|make) (?:it|the (?:screen|brightness)) (?:down|dimmer)$|^dimmer$/.test(t)) return { verb: 'brightness', direction: 'down', say: 'Dimmer.' };
-  const b = t.match(/^set (?:the )?(?:brightness|screen) to (\d{1,3})(?: ?(?:percent|%))?$/);
-  if (b) { const n = lvl(b[1]); return { verb: 'brightness', level: n, say: `Brightness ${n}.` }; }
+  const b = t.match(/^set (?:the )?(?:brightness|screen) to ([\w ]{1,20}?)(?: ?(?:percent|%))?$/);
+  if (b) { const n = wordNumber(b[1]); if (n != null) { const v = lvl(n); return { verb: 'brightness', level: v, say: `Brightness ${v}.` }; } }
   // Closing what is in front. Not the assistant: "stop" is matched before any of this.
   // Closing loses work, so it always asks first: the door holds it until he answers, like any other destructive verb.
   if (/^(?:close|shut|dismiss) (?:this|that|it|the (?:window|app)|this (?:window|app)|that (?:window|app))$/.test(t)) {
     return { verb: 'close', readBack: true, ask: 'Close the window in front?', why: 'closing loses anything unsaved', say: 'Closing it.' };
   }
+  // "close Chrome": only an app that is already open, never opened in order to be closed (the caller checks).
+  const c = t.match(/^(?:close|shut|dismiss) (?:the )?([\w .+-]{2,40})$/);
+  if (c) { const target = c[1].trim(); return { verb: 'close', target, readBack: true, ask: `Close ${target}?`, why: 'closing loses anything unsaved', say: `Closing ${target}.` }; }
   return null;
 }
 

@@ -58,7 +58,7 @@ import { GEMINI_CHOICES, GEMINI_DEFAULT_VOICE, GEMINI_LOOK_VOICES, GEMINI_MODEL,
 import { createSecrets, retryLoad, runInput } from './secrets.mjs';
 import { showTrayIcon } from './wintray.mjs';
 import { createActivity } from './activity.mjs';
-import { brightnessScript, canCircle, canSnap, cleanMics, highlightChord, mediaCommands, talkChords, hasHands, hasHotkeys, hasVoice, hasWakeWord, linuxSession, micTrouble, needsVoiceModel, platformLine, samePair, seesPointer, writeChord, writeChords } from './platform.mjs';
+import { brightnessScript, canCircle, canSnap, cleanMics, highlightChord, matchWindow, mediaCommands, talkChords, hasHands, hasHotkeys, hasVoice, hasWakeWord, linuxSession, micTrouble, needsVoiceModel, platformLine, samePair, seesPointer, writeChord, writeChords } from './platform.mjs';
 import { openAuth, accountKeys, fallbackModel, keyCards, keyKinds, seesImages, signInCards } from './providers.mjs';
 import { needFor, whyNot } from './pick.mjs';
 import { createFrontDoor } from './frontdoor.mjs';
@@ -2814,10 +2814,10 @@ async function onHighlight(area) {
 // "stop" never runs as an action. What it cannot place is handed to the brain with the corrected words.
 const NAMED_APPS = ['Chrome', 'Firefox', 'Edge', 'Notepad', 'Explorer', 'Settings', 'Spotify', 'Slack', 'Discord', 'Terminal', 'PowerShell', 'Word', 'Excel', 'VS Code'];
 const verbTool = (name) => tools.find((t) => t.name === name);
-async function inApp(steps) {
+async function inApp(steps, target = 'front') {
   const t = verbTool('act_in_app');
   if (!t) return { ok: false, why: 'this platform has no hands helper' };
-  try { return { ok: true, result: await t.execute({ target: 'front', steps }) }; } catch (e) { return { ok: false, why: String(e?.message ?? e) }; }
+  try { return { ok: true, result: await t.execute({ target, steps }) }; } catch (e) { return { ok: false, why: String(e?.message ?? e) }; }
 }
 let waits = 0; // which waiting line is due, so two slow verbs in a row do not say the same thing
 async function runVerb(step) {
@@ -2872,11 +2872,19 @@ async function runVerb(step) {
         }
         return { ok: false, why: 'no way to change the brightness on this platform yet' };
       }
-      case 'close':
-        // The front window, not the assistant. The front door asks before this runs, because closing loses work.
-        if (process.platform === 'win32') return await inApp([{ do: 'key', key: 'alt+f4' }]);
-        if (process.platform === 'darwin') return await inApp([{ do: 'key', key: 'cmd+w' }]);
-        return { ok: false, why: 'no way to close a window on this platform yet' };
+      case 'close': {
+        // The front door asks before this runs, because closing loses work.
+        const shut = process.platform === 'win32' ? 'alt+f4' : process.platform === 'darwin' ? 'cmd+w' : null;
+        if (!shut) return { ok: false, why: 'no way to close a window on this platform yet' };
+        // A named app: only one that is already open. Opening it in order to close it would be worse than silence.
+        if (step.target) {
+          const list = await hands('windows').catch(() => null);
+          const win = matchWindow(list?.windows, step.target);
+          if (!win) return { ok: false, why: `${step.target} is not open.` };
+          return await inApp([{ do: 'key', key: shut }], win.app);
+        }
+        return await inApp([{ do: 'key', key: shut }]);
+      }
       case 'pause':
         // Windows: the media key through the hands helper. Untouched by the Linux path below.
         if (process.platform === 'win32') return await inApp([{ do: 'key', key: 'playpause' }]);

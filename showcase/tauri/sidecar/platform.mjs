@@ -27,6 +27,38 @@ export function linuxSession(env = process.env) {
   return String(env.XDG_SESSION_TYPE ?? '').toLowerCase() === 'wayland' || env.WAYLAND_DISPLAY ? 'wayland' : 'x11';
 }
 
+/** A number said out loud ("forty", "forty five", "one hundred") as digits, for a level he speaks rather than types.
+ *  Null when the words are not a number, so nothing is invented. Pure. */
+export function wordNumber(text) {
+  const t = String(text ?? '').toLowerCase().replace(/[-_]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!t) return null;
+  if (/^\d{1,3}$/.test(t)) return Number(t);
+  const ones = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
+  const tens = { twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+  if (t === 'a hundred' || t === 'one hundred' || t === 'hundred') return 100;
+  const parts = t.split(' ');
+  if (parts.length === 1) return ones[parts[0]] ?? tens[parts[0]] ?? null;
+  if (parts.length === 2) {
+    const a = tens[parts[0]] ?? ones[parts[0]];
+    const b = ones[parts[1]] ?? tens[parts[1]];
+    if (a == null || b == null) return null;
+    return a + b;
+  }
+  return null;
+}
+
+/** The open window an app name means, from the helper's list: the app's own name first, then one that starts with it,
+ *  then one that contains it. Null when nothing matches, so "close Chrome" never opens Chrome in order to close it. */
+export function matchWindow(windows, name) {
+  const want = String(name ?? '').trim().toLowerCase();
+  if (!want) return null;
+  const list = (Array.isArray(windows) ? windows : []).filter((w) => w && typeof w.app === 'string');
+  return list.find((w) => w.app.toLowerCase() === want)
+    ?? list.find((w) => w.app.toLowerCase().startsWith(want))
+    ?? list.find((w) => w.app.toLowerCase().includes(want))
+    ?? null;
+}
+
 /** The PowerShell that moves the screen's brightness, by a step or to a level. WMI is the only route Windows gives a
  *  normal app without a driver of its own; a desktop monitor has no such control and the command fails, which the
  *  caller says plainly instead of pretending. Pure, so the script is tested without Windows. */

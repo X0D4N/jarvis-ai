@@ -155,7 +155,21 @@ assert.equal(parseCommand('resume').verb, 'play');
   assert.equal(at('close this').verb, 'close', 'closing what is in front');
   assert.equal(at('close it').verb, 'close');
   assert.equal(at('close the window').verb, 'close');
-  assert.equal(at('close chrome').kind, 'none', 'a named app is not guessed at: nothing is closed by name yet');
+  assert.equal(at('close chrome').verb, 'close', 'a named app is closed by name');
+  assert.equal(at('close chrome').target, 'chrome');
   assert.equal(at('open chrome').verb, 'open', 'and open still opens');
   assert.equal(at('stop').kind, 'stop', 'stop is still matched before any of this');
+}
+
+// Closing an app by name, and a level said in words.
+{
+  const at = (said) => parseCommand(said, { changed: [], known: [], media: false });
+  assert.equal(at('close chrome').verb, 'close');
+  assert.equal(at('close chrome').target, 'chrome');
+  assert.equal(at('close the chrome').target, 'chrome', 'the article is not part of the name');
+  assert.ok(at('close chrome').readBack, 'closing an app asks first');
+  assert.equal(at('set brightness to forty').level, 40, 'a level said in words');
+  assert.equal(at('set brightness to fifty five').level, 55);
+  assert.equal(at('set brightness to one hundred').level, 100);
+  assert.equal(at('set brightness to forty').verb, 'brightness');
 }
