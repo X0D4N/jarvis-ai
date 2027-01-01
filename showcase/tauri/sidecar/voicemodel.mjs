@@ -8,12 +8,16 @@ import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { dataPaths } from './datadir.mjs';
 
+// The commit is pinned, and it has to be a commit that still exists: the export was rewritten in place on 1 Jan 2027
+// (new encoder and decoder, 636 MB and 23.5 MB, the vocabulary unchanged), and the commit this file used to name now
+// answers 404 for every file, so a fresh install could not download its recogniser at all. Sizes and SHA-256 below
+// were taken from the files as downloaded from this commit.
 export const MODEL = {
   id: 'parakeet-tdt-0.6b-v3-int8',
-  base: 'https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce/',
+  base: 'https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/14bad591109f9512ad41f964d38c55b3c5d4a67e/',
   files: [
-    { name: 'encoder-model.int8.onnx', size: 652183999, sha256: '6139d2fa7e1b086097b277c7149725edbab89cc7c7ae64b23c741be4055aff09' },
-    { name: 'decoder_joint-model.int8.onnx', size: 18202004, sha256: 'eea7483ee3d1a30375daedc8ed83e3960c91b098812127a0d99d1c8977667a70' },
+    { name: 'encoder-model.int8.onnx', size: 636386400, sha256: '9aae7296cc0207f48dab8f983a8a359ec21cf7bdc224d0e70af1a817681cc441' },
+    { name: 'decoder_joint-model.int8.onnx', size: 23543873, sha256: '4a4a463225c6fb65618ce2d26b4a38e825a372a170b7dcbc1cd23a3e6d6dc5b0' },
     { name: 'vocab.txt', size: 93939, sha256: 'd58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d' },
   ],
 };

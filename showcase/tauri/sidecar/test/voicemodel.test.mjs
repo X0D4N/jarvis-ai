@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { downloadModel, isReady, totalBytes } from '../voicemodel.mjs';
+import { MODEL, downloadModel, isReady, totalBytes } from '../voicemodel.mjs';
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-model-test-'));
 process.on('exit', () => fs.rmSync(TMP, { recursive: true, force: true }));
@@ -80,3 +80,15 @@ await assert.rejects(downloadModel(path.join(TMP, 'e'), { ...opts, model: { ...m
 
 server.close();
 console.log('voice model download tests: passed');
+
+// The pin has to be a real commit, not a branch, and every file has to carry the size and hash the downloader checks:
+// this is what a fresh install downloads, and the export was rewritten in place once already, which broke it silently.
+{
+  assert.match(MODEL.base, /\/resolve\/[0-9a-f]{40}\//, 'pinned to one full commit, never to main');
+  assert.ok(MODEL.files.length >= 3, 'encoder, decoder and vocabulary');
+  for (const f of MODEL.files) {
+    assert.match(f.sha256, /^[0-9a-f]{64}$/, `${f.name}: a sha256 to verify against`);
+    assert.ok(f.size > 1000, `${f.name}: a size to check the download against`);
+  }
+  assert.ok(totalBytes() > 600e6 && totalBytes() < 700e6, 'about 660 MB, which is what the page says it will download');
+}
